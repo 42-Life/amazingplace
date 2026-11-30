@@ -75,7 +75,6 @@ export const challengeListStyles = StyleSheet.create({
     separator: {height: StyleSheet.hairlineWidth, backgroundColor: colors.inactive},
     title: {fontSize: 18, fontWeight: '700', color: colors.text},
     description: {fontSize: 15, lineHeight: 22, color: colors.inactive},
-    rowDescription: {minHeight: 44}, // Reserve two lines, including for short descriptions.
     participationTags: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4},
     participationTag: {fontSize: 12, lineHeight: 18, color: colors.inactive, backgroundColor: '#F3F4F6', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6},
     pressed: {opacity: 0.6},
