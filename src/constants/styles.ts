@@ -504,6 +504,30 @@ export const createChallengeStyles = StyleSheet.create({
         marginTop: 4,
     },
 
+    // Step 3: review
+    reviewContent: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 18},
+    reviewSection: {gap: 4},
+    reviewTitleRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
+    reviewTitle: {flex: 1, fontSize: 26, fontWeight: '700', color: colors.text},
+    reviewMapFrame: {borderRadius: 16, overflow: 'hidden'},
+    reviewMapView: {flex: 0, height: 150},
+    reviewMapBanner: {position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', backgroundColor: colors.active},
+    reviewMapBannerText: {fontSize: 14, fontWeight: '600', color: colors.whiteText},
+    reviewLabel: {fontSize: 14, fontWeight: '700', color: colors.text},
+    reviewText: {fontSize: 14, lineHeight: 20, color: colors.text},
+    reviewInfoRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 16},
+    reviewInfoLeft: {flex: 3, gap: 14},
+    reviewInfoRight: {flex: 2, gap: 14},
+    reviewPreviewRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
+    reviewPreviewThumb: {width: 44, height: 44, borderRadius: 8, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.tabBarBorder},
+    reviewBottomRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 12},
+    reviewPeriods: {flex: 1, gap: 10},
+    reviewPeriodCard: {borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceMuted},
+    reviewPeriodHeader: {paddingVertical: 6, textAlign: 'center', fontSize: 13, fontWeight: '700', letterSpacing: 0.5, color: colors.whiteText, backgroundColor: colors.active},
+    reviewPeriodDates: {paddingVertical: 10, paddingHorizontal: 8, textAlign: 'center', fontSize: 13, fontWeight: '600', color: colors.text},
+    reviewCategoriesColumn: {flexShrink: 0, gap: 6},
+    reviewCategories: {gap: 6, alignItems: 'flex-start'},
+
     // Bottom buttons
     footer: {
         flexDirection: 'row',
@@ -526,6 +550,11 @@ export const createChallengeStyles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.tabBarBorder,
     },
+
+    buttonEdit: {
+        backgroundColor: colors.inactive
+    },   // the review step's Edit button
+
     buttonDisabled: {
         opacity: 0.4,
     },
@@ -713,4 +742,20 @@ export const sortStyles = StyleSheet.create({
         fontWeight: '700',
         color: theme.colors.active,
     },
+});
+
+
+export const photoLightboxStyles = StyleSheet.create({
+    backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.92)'},
+    safe: {flex: 1},
+    close: {alignSelf: 'flex-end', width: 44, height: 44, margin: 12, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)'},
+    image: {flex: 1, marginHorizontal: 12, marginBottom: 12},
+    pressed: {opacity: 0.6},
+});
+
+export const expandableTextStyles = StyleSheet.create({
+    text: {fontSize: 15, lineHeight: 22, color: colors.text},
+    measure: {position: 'absolute', left: 0, right: 0, top: 0, opacity: 0},   // hidden copy, only used to count lines
+    toggle: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center'},
+    toggleText: {fontSize: 15, fontWeight: '600', color: colors.secondary},
 });

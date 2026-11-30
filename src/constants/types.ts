@@ -1,7 +1,7 @@
 // Necessary import for Icons
 import { Ionicons } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
-import {type StyleProp, type ViewStyle} from "react-native";
+import type { StyleProp, ViewStyle, TextStyle} from "react-native";
 
 // wrapper for Icon type
 type IconName = ComponentProps<typeof Ionicons>['name']
@@ -155,4 +155,18 @@ export type ChallengeSortOption = {
     direction: 'asc' | 'desc';
     fieldLabel: string;
     directionLabel: string;
+};
+
+// Expandable Text Types
+export type ExpandableTextProps = {
+    text: string;
+    numberOfLines?: number;         // lines to show before cutting off (default 4)
+    style?: StyleProp<TextStyle>;   // extra text styling
+};
+
+// Photo Lightbox Types
+export type PhotoLightboxProps = {
+    uri: string;          // the photo to show
+    visible: boolean;     // true while it's open
+    onClose: () => void;  // called when the X (or the Android back button) is pressed
 };
