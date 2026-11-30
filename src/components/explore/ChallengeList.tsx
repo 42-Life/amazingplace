@@ -144,7 +144,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
                                 <Text style={[styles.title, styles.titleText]}>{challenge.title}</Text>
                                 {layout === 'rows' && <Ionicons name="chevron-forward" size={22} color={theme.colors.inactive} />}
                             </View>
-                            <Text style={[styles.description, layout === 'rows' && styles.rowDescription]} numberOfLines={layout === 'rows' ? 2 : 3} ellipsizeMode="tail">{challenge.description}</Text>
+                            <Text style={styles.description} numberOfLines={layout === 'rows' ? 2 : 3} ellipsizeMode="tail">{challenge.description}</Text>
                             {renderDetails?.(challenge)}
                             {/* Challenge tags*/}
                             <ChallengeTagPills
