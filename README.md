@@ -88,6 +88,30 @@ Editing rules are checked in `src/lib/challenges.ts` and by a database trigger. 
 
 Run the edit validation tests with `npm test`. The permission checks in `tests/challenge-management.sql` are for a disposable database with the project schema applied; they create test accounts and roll back all changes.
 
+## Preview photos
+
+A challenge can carry one optional preview photo, picked from the creator's photo library on
+step 1 of the New Challenge form. It's what the card on the map shows when someone taps the pin,
+so people can see the spot before opening the challenge. A challenge without one looks exactly
+as it did before.
+
+- The photo goes in the **`challenge-previews`** storage bucket, under `<auth user id>/`, which is
+  the only folder the storage policies let a user write to. The challenge row keeps its path in
+  `challenges.preview_path` (null means no preview).
+- It's uploaded in `createChallenge`, after every other check has passed, so a form that gets
+  rejected never leaves a photo behind. If the insert then fails, the file is deleted.
+- The bucket takes JPEG, PNG and WebP up to 5 MiB. The picker opens with `allowsEditing`, and the
+  editor hands back a JPEG — that's what keeps an iPhone's HEIC originals, which the bucket would
+  refuse, from ever being picked. `getPreviewFile` in `src/utils/media.ts` checks the format
+  anyway, before the file is read.
+- A preview is **not** a submission: nothing checks where it was taken, and it never appears in
+  the entries grid. That's why it lives in `src/lib/challenge-previews.ts` rather than in
+  `src/lib/photos.ts`.
+
+Previews can't be changed after creation yet — the Managing view doesn't offer it. Nothing in the
+database stops it (`preview_path` isn't one of the frozen columns in `validate_challenge_edit`),
+so adding it is an edit-form change, not a migration.
+
 ## Paid challenges (Stripe)
 
 A challenge can have an entry fee. Free challenges (`price_cents = 0`) work exactly as before
@@ -99,7 +123,8 @@ and never touch Stripe.
    as whole cents, and can't be changed afterwards (a database trigger refuses it).
 2. On a paid challenge, the button on the challenge screen reads "Pay $5.00 to enter".
    Tapping it calls the `create-entry-payment` edge function, which creates a Stripe
-   PaymentIntent and opens Stripe's payment sheet.
+   PaymentIntent and opens Stripe's payment sheet. It refuses unless the challenge is in
+   its entry phase, so nobody is charged for a challenge they can't submit to yet.
 3. When the payment succeeds, Stripe calls the `stripe-webhook` edge function, which marks
    that person's row in `challenge_entries` as `paid`. **Only the webhook does this** — the
    app can't, which is why a user can't grant themselves entry.
@@ -110,6 +135,11 @@ Two rules hold this together, and both are worth keeping:
 
 - **The amount comes from the database, never from the app.** The app sends a challenge id and
   nothing else, so a tampered request can't buy a $20 challenge for 50¢.
+- **One definition of "now".** The edge function calls `challenge_phase()` rather than working
+  the date out itself. It's the same function the `submissions` insert policy uses, so paying
+  and submitting can't disagree — including about time zones, since the database counts days
+  in America/New_York while a date built in an edge function would be UTC.
+
 - **The secret key lives only in the edge functions.** The app holds the publishable key
   (`pk_`), which can start payments and nothing else. If you ever find an `sk_` or `rk_` key
   under `src/`, it's in the wrong place — roll it in the Stripe dashboard.

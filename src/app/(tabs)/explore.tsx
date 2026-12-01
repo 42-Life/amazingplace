@@ -7,6 +7,7 @@
 import TextInput from '@/components/KeyboardTextInput';
 // React/Expo
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { LocationAccuracy } from 'expo-location';
 import { router } from 'expo-router';
@@ -20,7 +21,8 @@ import ChallengeFilterModal from '@/components/explore/ChallengeFilterModal';
 import ChallengeList from '@/components/explore/ChallengeList';
 import { challengeMapMarkersStyles, challengeListStyles as styles } from "@/constants/styles";
 import { theme } from "@/constants/theme";
-import { ChallengeLocation } from "@/constants/types";
+import { ChallengeLocation, ChallengeSort } from "@/constants/types";
+import { getPreviewUrl } from "@/lib/challenge-previews";
 import { fetchChallenges } from "@/lib/challenges";
 // Search stays in filter.ts; the combined filters (date + photo/video + distance) live in challenge-filters.ts
 import { searchChallengesByName } from '@/lib/filter';
@@ -36,6 +38,9 @@ import {
     Text,
     View
 } from "react-native";
+
+// Challenge Sort Imports
+import { CHALLENGE_SORT_OPTIONS, sortChallenges,} from '@/lib/challenge-sort';
 
 // CONSTANTS FOR MAP
 // Initial Location: BU College of Arts and Sciences
@@ -58,6 +63,7 @@ export default function ExploreScreen() {
     const [searchQuery, setSearchQuery] = useState('');
     const [searchDraft, setSearchDraft] = useState('');
     const [filtersVisible, setFiltersVisible] = useState(false);
+    const [sort, setSort] = useState<ChallengeSort | null>(null); // // null means no sorting has been applied.
 
     // FILTER STATE
     // STEP 1: the current filter settings (dates, photo/video, distance)
@@ -86,6 +92,11 @@ export default function ExploreScreen() {
     const visibleLocations = useMemo(
         () => applyChallengeFilters(locations, filters, userCoordinate),
         [locations, filters, userCoordinate],
+    );
+    // Sorted visible locations: Apply filter to sort locations. Used only on list view, not map.
+    const sortedVisibleLocations = useMemo(
+        () => sortChallenges(visibleLocations, sort),
+        [visibleLocations, sort],
     );
     const [initialRegion, setInitialRegion] = useState<Region | null>(null);   // null until we know where to start the map
     const [hasLocationPermission, setHasLocationPermission] = useState(false); // controls the blue "you are here" dot
@@ -371,8 +382,20 @@ export default function ExploreScreen() {
         // Hidden while a new challenge is being written, so the two popups can't overlap
         if (!selectedLocation || draftCoordinate) return null;
 
+        // Only challenges whose creator added a preview photo have one to show
+        const previewUrl = getPreviewUrl(selectedLocation.preview_path);
+
         return(
             <View style={[challengeMapMarkersStyles.card, {backgroundColor: colors.background}]}>
+                {previewUrl ? (
+                    <Image
+                        source={{uri: previewUrl}}
+                        style={challengeMapMarkersStyles.cardImage}
+                        contentFit="cover"
+                        transition={200}
+                        accessibilityLabel={`Preview photo for ${selectedLocation.title}`}
+                    />
+                ) : null}
                 <Text style={[challengeMapMarkersStyles.cardTitle, {color: colors.text}]}>{selectedLocation.title}</Text>
                 <Text style={[challengeMapMarkersStyles.cardBody, {color: colors.text}]}>{selectedLocation.description}</Text>
                 <Pressable
@@ -392,12 +415,14 @@ export default function ExploreScreen() {
                 {/* STEP 1: list view, using the combined "any filter on" flag for its empty message */}
                 {viewMode === 'list' && (
                     <ChallengeList
-                        challenges={visibleLocations}
+                        challenges={sortedVisibleLocations} // Now SORTED set of locations. Changed from just being visibleLocations
                         hasDateFilter={hasActiveFilters}
                         searchQuery={searchQuery}
                         isLoading={isLoading}
                         errorMessage={errorMessage}
                         onRetry={refreshChallenges}
+                        sort={sort}
+                        onSortChange={setSort}
                     />
                 )}
                 {/* STEP 2: map view */}

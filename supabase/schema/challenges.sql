@@ -13,6 +13,8 @@ create table public.challenges (
     media_type text not null default 'photo',
     price_cents integer not null default 0,
     tags text[] not null default array['other']::text[],
+    -- Optional preview photo, as its path in the "challenge-previews" bucket. Null means none.
+    preview_path text,
 
     constraint challenges_pkey primary key (id),
     constraint challenges_creator_account_id_fkey foreign key (creator_account_id)

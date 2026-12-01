@@ -75,7 +75,6 @@ export const challengeListStyles = StyleSheet.create({
     separator: {height: StyleSheet.hairlineWidth, backgroundColor: colors.inactive},
     title: {fontSize: 18, fontWeight: '700', color: colors.text},
     description: {fontSize: 15, lineHeight: 22, color: colors.inactive},
-    rowDescription: {minHeight: 44}, // Reserve two lines, including for short descriptions.
     participationTags: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4},
     participationTag: {fontSize: 12, lineHeight: 18, color: colors.inactive, backgroundColor: '#F3F4F6', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6},
     pressed: {opacity: 0.6},
@@ -106,6 +105,11 @@ export const challengeFilterStyles = StyleSheet.create({
     chipDisabled: {opacity: 0.4},
     chipText: {fontSize: 15, fontWeight: '600', color: colors.text},
     chipTextSelected: {color: colors.whiteText},
+
+    switchRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44},
+    switchLabel: {flex: 1, fontSize: 15, color: colors.text},
+    sliderEnds: {flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8},
+    priceSummary: {fontSize: 15, fontWeight: '600', color: colors.text},
 
     error: {fontSize: 14, color: colors.danger},
     actions: {flexDirection: 'row', gap: 12, marginTop: 12},
@@ -142,6 +146,13 @@ export const challengeMapMarkersStyles = StyleSheet.create({
     },
     cardTitle: {fontSize: 18, fontWeight: '700'},
     cardBody: {fontSize: 14},
+    // The challenge's preview photo, when it has one. Full card width, above the title.
+    cardImage: {
+        width: '100%',
+        height: 140,
+        borderRadius: 12,
+        backgroundColor: colors.surfaceMuted,   // fills the frame while the photo loads
+    },
 
     button: {
         marginTop: 8,
@@ -407,6 +418,51 @@ export const createChallengeStyles = StyleSheet.create({
     },
 
 
+    // Step 1: optional preview photo (shown again on the review step)
+    previewPicker: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        minHeight: 48,
+        borderWidth: 1,
+        borderStyle: 'dashed',   // dashed, so an empty picker doesn't read as a text field
+        borderColor: colors.tabBarBorder,
+        borderRadius: 10,
+    },
+    previewPickerText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: colors.text,
+    },
+    previewImage: {
+        width: '100%',
+        height: 180,
+        borderRadius: 10,
+        backgroundColor: colors.surfaceMuted,   // fills the frame while the photo loads
+    },
+    previewActions: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    previewAction: {
+        flex: 1,
+        minHeight: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: colors.tabBarBorder,
+        borderRadius: 10,
+    },
+    previewActionText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.text,
+    },
+    previewActionRemove: {
+        color: colors.danger,
+    },
+
     // Step 2: map with a pin locked to the centre
     mapWrapper: {
         flex: 1,
@@ -453,6 +509,30 @@ export const createChallengeStyles = StyleSheet.create({
         marginTop: 4,
     },
 
+    // Step 3: review
+    reviewContent: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 18},
+    reviewSection: {gap: 4},
+    reviewTitleRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
+    reviewTitle: {flex: 1, fontSize: 26, fontWeight: '700', color: colors.text},
+    reviewMapFrame: {borderRadius: 16, overflow: 'hidden'},
+    reviewMapView: {flex: 0, height: 150},
+    reviewMapBanner: {position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', backgroundColor: colors.active},
+    reviewMapBannerText: {fontSize: 14, fontWeight: '600', color: colors.whiteText},
+    reviewLabel: {fontSize: 14, fontWeight: '700', color: colors.text},
+    reviewText: {fontSize: 14, lineHeight: 20, color: colors.text},
+    reviewInfoRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 16},
+    reviewInfoLeft: {flex: 3, gap: 14},
+    reviewInfoRight: {flex: 2, gap: 14},
+    reviewPreviewRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
+    reviewPreviewThumb: {width: 44, height: 44, borderRadius: 8, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.tabBarBorder},
+    reviewBottomRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 12},
+    reviewPeriods: {flex: 1, gap: 10},
+    reviewPeriodCard: {borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceMuted},
+    reviewPeriodHeader: {paddingVertical: 6, textAlign: 'center', fontSize: 13, fontWeight: '700', letterSpacing: 0.5, color: colors.whiteText, backgroundColor: colors.active},
+    reviewPeriodDates: {paddingVertical: 10, paddingHorizontal: 8, textAlign: 'center', fontSize: 13, fontWeight: '600', color: colors.text},
+    reviewCategoriesColumn: {flexShrink: 0, gap: 6},
+    reviewCategories: {gap: 6, alignItems: 'flex-start'},
+
     // Bottom buttons
     footer: {
         flexDirection: 'row',
@@ -475,6 +555,11 @@ export const createChallengeStyles = StyleSheet.create({
         borderWidth: 1,
         borderColor: colors.tabBarBorder,
     },
+
+    buttonEdit: {
+        backgroundColor: colors.inactive
+    },   // the review step's Edit button
+
     buttonDisabled: {
         opacity: 0.4,
     },
@@ -589,3 +674,103 @@ export const userLocationMarkerStyles = {
     shadowOffset: {width: 0, height: 1},
     elevation: 4,
 }
+
+//  Sorting styling
+export const sortStyles = StyleSheet.create({
+    container: {
+        marginBottom: 12,
+    },
+    dropdown: {
+        minHeight: 48,
+        paddingHorizontal: 14,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: theme.colors.tabBarBorder,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: theme.colors.tabBarBorder,
+        gap: 10,
+    },
+    dropdownText: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '600',
+        color: theme.colors.inactive,
+    },
+    activeText: {
+        color: theme.colors.text,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+        justifyContent: 'center',
+        padding: 24,
+    },
+    modalContent: {
+        backgroundColor: theme.colors.background,
+        borderRadius: 16,
+        padding: 16,
+        maxHeight: '80%',
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingBottom: 12,
+        marginBottom: 4,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.colors.inactive,
+    },
+    modalTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: theme.colors.text,
+    },
+    option: {
+        minHeight: 48,
+        paddingVertical: 12,
+        paddingHorizontal: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderRadius: 8,
+    },
+    selectedOption: {
+        backgroundColor: theme.colors.surfaceMuted,
+    },
+    optionText: {
+        fontSize: 15,
+        color: theme.colors.text,
+    },
+    selectedOptionText: {
+        fontWeight: '700',
+        color: theme.colors.active,
+    },
+});
+
+
+export const photoLightboxStyles = StyleSheet.create({
+    backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.92)'},
+    safe: {flex: 1},
+    close: {alignSelf: 'flex-end', width: 44, height: 44, margin: 12, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)'},
+    image: {flex: 1, marginHorizontal: 12, marginBottom: 12},
+    pressed: {opacity: 0.6},
+});
+
+export const expandableTextStyles = StyleSheet.create({
+    text: {fontSize: 15, lineHeight: 22, color: colors.text},
+    measure: {position: 'absolute', left: 0, right: 0, top: 0, opacity: 0},   // hidden copy, only used to count lines
+    toggle: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center'},
+    toggleText: {fontSize: 15, fontWeight: '600', color: colors.secondary},
+});
+
+export const rangeSliderStyles = StyleSheet.create({
+    container: {height: 44, justifyContent: 'center'},
+    // left and right of 22 is half the 44 touch size used in RangeSlider.tsx, so the handles never hang off the ends
+    track: {position: 'absolute', top: 19, left: 22, right: 22, height: 6, borderRadius: 3, backgroundColor: colors.tabBarBorder},
+    range: {position: 'absolute', top: 19, height: 6, borderRadius: 3, backgroundColor: colors.active},
+    thumbHit: {position: 'absolute', top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+    thumb: {width: 26, height: 26, borderRadius: 13, backgroundColor: colors.background, borderWidth: 3, borderColor: colors.active, shadowColor: colors.shadow, shadowOffset: {width: 0, height: 1}, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2},
+    disabled: {opacity: 0.4},
+});

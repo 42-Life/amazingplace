@@ -1,7 +1,7 @@
 // Necessary import for Icons
 import { Ionicons } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
-import {type StyleProp, type ViewStyle} from "react-native";
+import type { StyleProp, ViewStyle, TextStyle} from "react-native";
 
 // wrapper for Icon type
 type IconName = ComponentProps<typeof Ionicons>['name']
@@ -33,6 +33,7 @@ export type ChallengeLocation = {
     description: string
     latitude: number
     longitude: number
+    // TODO: Add created_at property and link it to Supabase. Allows for sort by newest/oldest (created)
     start_at: string
     end_at: string          // last day of the entry period, YYYY-MM-DD
     voting_end_at: string   // last day of the voting period, YYYY-MM-DD (voting starts the day after end_at)
@@ -40,6 +41,7 @@ export type ChallengeLocation = {
     media_type: MediaType   // whether entries are photos or videos
     tags: ChallengeTagId[]
     price_cents: number     // entry fee in cents (0 = free). Stored in cents so no rounding can lose a penny
+    preview_path: string | null   // optional preview photo, as its path in the "challenge-previews" bucket (null = none)
 }
 
 // Where a photo or video was taken
@@ -127,5 +129,56 @@ export type ChallengeTagDefinition = {
 export type ChallengeTagPickerProps = {
     value: ChallengeTagId[];
     onChange: (next: ChallengeTagId[]) => void;
+    disabled?: boolean;
+};
+
+// Challenge Sort Types
+// CHALLENGE SORTING TYPES
+
+// The fields that challenges can be sorted by
+export type ChallengeSortField =
+    // | 'added'
+    // TODO: uncomment added once ChallengeLocation type & Supabase is updated to have a created_at field. Then implement sort by newest/oldest
+    | 'ending'
+    | 'duration'
+    | 'price';
+
+// The selected sorting field and direction
+export type ChallengeSort = {
+    field: ChallengeSortField;
+    direction: 'asc' | 'desc';
+};
+
+// An option displayed in the "Sort By..." dropdown
+export type ChallengeSortOption = {
+    field: ChallengeSortField;
+    direction: 'asc' | 'desc';
+    fieldLabel: string;
+    directionLabel: string;
+};
+
+// Expandable Text Types
+export type ExpandableTextProps = {
+    text: string;
+    numberOfLines?: number;         // lines to show before cutting off (default 4)
+    style?: StyleProp<TextStyle>;   // extra text styling
+};
+
+// Photo Lightbox Types
+export type PhotoLightboxProps = {
+    uri: string;          // the photo to show
+    visible: boolean;     // true while it's open
+    onClose: () => void;  // called when the X (or the Android back button) is pressed
+};
+
+// Range Slider Types
+export type RangeSliderProps = {
+    minIndex: number;                                         // the low handle's step number
+    maxIndex: number;                                         // the high handle's step number
+    stepCount: number;                                        // how many steps there are in total
+    onChange: (minIndex: number, maxIndex: number) => void;
+    getLabel: (index: number) => string;                      // the text for a step, read out by screen readers
+    minThumbLabel: string;                                    // screen-reader name of the low handle
+    maxThumbLabel: string;                                    // screen-reader name of the high handle
     disabled?: boolean;
 };

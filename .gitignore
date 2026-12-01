@@ -45,3 +45,7 @@ example
 # extra
 .idea/
 *.log
+
+# C# reviews and ratings service (server/ReviewsApi) build output
+bin/
+obj/

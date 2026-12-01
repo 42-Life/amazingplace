@@ -1,9 +1,6 @@
 // ACCOUNT SCREEN
 // Lets the signed-in user change their username, email and password, or sign out.
 
-// TEMP IMPORTS - TESTING SIGN-IN
-import { router } from 'expo-router';
-
 // KEY IMPORTS
 import TextInput from '@/components/KeyboardTextInput';
 import {useEffect, useState} from 'react';
@@ -28,20 +25,28 @@ function FieldSection({label, value, onChange, onSave, buttonText, secure, keybo
     placeholder?: string
     message?: string
 }) {
+    // Each field tracks its own progress and messages, so saving the username can't
+    // put a spinner on the password field or show its error there.
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
 
     async function save() {
+        // STEP 1: Show the spinner and clear messages from any previous attempt
         setBusy(true);
         setError(null);
         setNotice(null);
+
         try {
+            // STEP 2: Run the save, and report whatever it wants to say.
+            //   Some saves return their own wording (changing an email explains the
+            //   confirmation link); the rest fall back to a plain "Saved."
             const result = await onSave();
             setNotice(result || message || 'Saved.');
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Something went wrong.');
         } finally {
+            // Runs either way, so the button can never stay stuck spinning
             setBusy(false);
         }
     }
@@ -95,6 +100,8 @@ export default function AccountScreen() {
                     <Text style={styles.title}>Account</Text>
                     {loadError && <Text style={styles.error}>{loadError}</Text>}
 
+                    {/* Wait for the account before drawing the fields, so they can't
+                        appear blank and then fill in underneath the user */}
                     {account ? (
                         <>
                             <FieldSection
@@ -134,27 +141,6 @@ export default function AccountScreen() {
                         <Text style={styles.secondaryButtonText}>Sign out</Text>
                     </Pressable>
 
-                {/*/!*  TEMP -- FOR TESTING SIGN-IN FLOW  *!/*/}
-                {/*{__DEV__ && (*/}
-                {/*    <Pressable*/}
-                {/*        onPress={() => router.push('/auth-preview')}*/}
-                {/*        style={{*/}
-                {/*            margin: 20,*/}
-                {/*            padding: 16,*/}
-                {/*            borderRadius: 12,*/}
-                {/*            backgroundColor: '#FF5A36',*/}
-                {/*            alignItems: 'center',*/}
-                {/*        }}*/}
-                {/*    >*/}
-                {/*        <Text style={{*/}
-                {/*            color: '#FFFFFF',*/}
-                {/*            fontWeight: '700',*/}
-                {/*            fontSize: 16,*/}
-                {/*        }}>*/}
-                {/*            Preview Authentication Flow*/}
-                {/*        </Text>*/}
-                {/*    </Pressable>*/}
-                {/*)}*/}
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>

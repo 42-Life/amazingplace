@@ -31,20 +31,31 @@ export default function AuthForm({ initialMode = 'signUp', onBack }: AuthProps) 
     const [notice, setNotice] = useState<string | null>(null);
 
     // SUBMIT: sign in or sign up. On success the root layout notices the new session and swaps screens.
+    //   Nothing here navigates anywhere: _layout.tsx is listening for the session to appear and
+    //   swaps the screen itself, so signing in by any route always lands in the same place.
     async function submit() {
+        // STEP 1: Show the spinner and clear any message from a previous attempt
         setBusy(true);
         setError(null);
         setNotice(null);
+
         try {
+            // STEP 2: Signing in is one call, and the session arrives straight away
             if (mode === 'signIn') {
                 await signIn(email, password);
+
+            // STEP 3: Signing up may not sign the user in. If the project requires email
+            //   confirmation there is no session yet, so say what to do next instead of
+            //   leaving them on a form that looks like it did nothing.
             } else {
                 const signedIn = await signUp(email, password, username);
                 if (!signedIn) setNotice('Check your email for a confirmation link, then sign in.');
             }
         } catch (e) {
+            // Supabase's own wording ("Invalid login credentials") is more use than anything generic
             setError(e instanceof Error ? e.message : 'Something went wrong.');
         } finally {
+            // Runs either way, so the button can never stay stuck spinning
             setBusy(false);
         }
     }
@@ -70,6 +81,7 @@ export default function AuthForm({ initialMode = 'signUp', onBack }: AuthProps) 
                         placeholderTextColor={colors.inactive}
                     />
 
+                    {/* Only new accounts need a username; signing in doesn't ask for one */}
                     {isSignUp && (
                         <>
                             <Text style={styles.label}>Username</Text>
@@ -106,6 +118,8 @@ export default function AuthForm({ initialMode = 'signUp', onBack }: AuthProps) 
                             : <Text style={styles.buttonText}>{isSignUp ? 'Create account' : 'Sign in'}</Text>}
                     </Pressable>
 
+                    {/* Switch between signing in and signing up. Old messages are cleared,
+                        since an error about the other mode would only confuse things. */}
                     <Pressable onPress={() => { setMode(isSignUp ? 'signIn' : 'signUp'); setError(null); setNotice(null); }}>
                         <Text style={styles.switchText}>
                             {isSignUp ? 'Already have an account? Sign in' : 'New here? Create an account'}

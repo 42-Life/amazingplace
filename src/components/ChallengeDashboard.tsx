@@ -1,6 +1,7 @@
 // CHALLENGE DASHBOARD (the Create tab)
 // Top: a "Create challenge" button and the "Give me a challenge" idea generator.
-// Below: every challenge the signed-in user has made, each opening its stats page.
+// Below: every challenge the signed-in user has made.
+// Tapping a row opens its stats page, where editing and deleting live.
 
 // KEY IMPORTS
 import {useCallback, useState} from 'react';
@@ -12,12 +13,13 @@ import {fetchCreatedChallenges} from '@/lib/challenges';
 import type {ChallengeLocation} from '@/constants/types';
 import {theme} from '@/constants/theme';
 import {challengeListStyles as listStyles} from '@/constants/styles';
-import {CHALLENGE_PHASE_LABELS, describeChallengePhase, getChallengeDate, getChallengePhase} from '@/utils/challenge-dates';
+import {describeChallengePhase, getChallengeDate, getChallengePhaseDisplay} from '@/utils/challenge-dates';
 import ChallengeIdeaGenerator from '@/components/ChallengeIdeaGenerator';
 
 
 // MAIN FUNCTION
-// "Try again" bumps revision, which gives DashboardList a new key so React rebuilds it and it loads again.
+// This wrapper exists only to handle "Try again". `revision` is used as the list's key, and changing
+// a key makes React replace the component with a fresh one, which restarts its load.
 export default function ChallengeDashboard() {
     const [revision, setRevision] = useState(0);
 
@@ -31,6 +33,7 @@ export default function ChallengeDashboard() {
 
 // THE LIST
 function DashboardList({onRetry}: {onRetry: () => void}) {
+    // How far the screen's content must start below the notch or status bar
     const insets = useSafeAreaInsets();
     const [challenges, setChallenges] = useState<ChallengeLocation[]>([]);
     const [loading, setLoading] = useState(true);
@@ -66,6 +69,7 @@ function DashboardList({onRetry}: {onRetry: () => void}) {
     }, []);
     useFocusEffect(loadOnFocus);
 
+    // Worked out once per render, then reused for every row's phase label
     const today = getChallengeDate();
 
     // Opens the "New Challenge" form with nothing filled in
@@ -85,6 +89,9 @@ function DashboardList({onRetry}: {onRetry: () => void}) {
 
     // One row: title, description, and which phase the challenge is in. Tapping opens its stats page.
     function renderChallenge({item}: {item: ChallengeLocation}) {
+        // The phase's name and its color (e.g. "Voting" in its own color)
+        const phaseDisplay = getChallengePhaseDisplay(item, today);
+
         function openStats() {
             router.push({pathname: '/challenge-stats/[id]', params: {id: item.id}});
         }
@@ -100,7 +107,9 @@ function DashboardList({onRetry}: {onRetry: () => void}) {
                 <View style={listStyles.cardBody}>
                     <Text style={listStyles.title}>{item.title}</Text>
                     <Text style={listStyles.description} numberOfLines={2} ellipsizeMode="tail">{item.description}</Text>
-                    <Text style={styles.hint}>{CHALLENGE_PHASE_LABELS[getChallengePhase(item, today)]} · {describeChallengePhase(item, today)}</Text>
+                    {/* Challenge status with dynamic color rendering */}
+                    <Text style={[styles.phaseLabel, {color: phaseDisplay.color}]}>{phaseDisplay.label}</Text>
+                    <Text style={styles.hint}>{describeChallengePhase(item, today)}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={22} color={theme.colors.inactive} />
             </Pressable>
@@ -159,6 +168,7 @@ const styles = StyleSheet.create({
     title: {fontSize: 24, fontWeight: '700', color: theme.colors.text},
     sectionTitle: {fontSize: 20, fontWeight: '700', color: theme.colors.text, marginTop: 12},
     hint: {fontSize: 14, lineHeight: 20, color: theme.colors.inactive},
+    phaseLabel: {fontSize: 14, lineHeight: 16, fontWeight: '600'},
     createButton: {minHeight: 48, borderRadius: 12, padding: 12, backgroundColor: theme.colors.active, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8},
     buttonText: {fontSize: 16, fontWeight: '700', color: '#FFFFFF'},
     status: {alignItems: 'center', gap: 8},

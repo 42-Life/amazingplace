@@ -1,3 +1,14 @@
+// EDIT CHALLENGE FORM
+// Lets a creator change or delete a challenge they made. Opened from its stats page.
+//
+// Unlike the create form this is a single page, because most of a running challenge is already
+// fixed. What may still be changed depends on how far along it is: once entries have opened the
+// start date and location are settled, and each end date locks once its period has passed.
+// Those rules are enforced by the database as well (see validate_challenge_edit in
+// supabase/schema/functions.sql); the checks here are so the user sees them as greyed-out
+// fields rather than an error after pressing Save.
+
+// KEY IMPORTS
 import {useState} from 'react';
 import {ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -29,57 +40,85 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
         challenge.tags ?? []
     );
 
+    // WHAT MAY STILL BE CHANGED
+    // All dates are "YYYY-MM-DD" text, which compares correctly with < and > because
+    // that format sorts in date order.
     const today = getChallengeDate();
+
+    // Once entries have opened, moving the start or the location would change the challenge
+    // out from under anyone who has already entered, so both are locked from then on.
     const canChangeStartAndLocation = challenge.start_at > today;
+
+    // Entries must run at least until tomorrow, so there is always a day left to enter
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const minimumEnd = startAt > getChallengeDate(tomorrow) ? startAt : getChallengeDate(tomorrow);
+
     // Each end date locks once its period is over (the database enforces this too)
     const canChangeEnd = challenge.end_at >= today;
     const canChangeVotingEnd = challenge.voting_end_at >= today;
+
     // Voting starts the day after entries close, and can't be moved to end in the past
     const votingStart = getVotingStartDate({end_at: endAt});
     const minimumVotingEnd = votingStart > today ? votingStart : today;
 
     // Moving the entry end date past the voting end date pushes voting back to keep its default length
-    const changeEndAt = (value: string) => {
+    function changeEndAt(value: string) {
         setEndAt(value);
         if (value && votingEndAt <= value) setVotingEndAt(addDays(value, DEFAULT_VOTING_DAYS));
-    };
+    }
+
+    // The coordinates are typed as text, so they have to be checked before being trusted:
+    // not blank, actually numbers, and within the real range of latitude and longitude.
     const coordinate = {latitude: Number(latitude), longitude: Number(longitude)};
     const validCoordinate = latitude.trim() !== '' && longitude.trim() !== ''
         && Number.isFinite(coordinate.latitude) && Math.abs(coordinate.latitude) <= 90
         && Number.isFinite(coordinate.longitude) && Math.abs(coordinate.longitude) <= 180;
 
+    // SAVE THE CHANGES
     async function save() {
+        // STEP 1: Ignore a second press while the first is still going
         if (busy) return;
         setError(null);
+
+        // STEP 2: Check the coordinates, but only if they could have been edited
         if (canChangeStartAndLocation && !validCoordinate) {
             setError('Enter valid latitude and longitude coordinates.');
             return;
         }
+
         setBusy(true);
         try {
+            // STEP 3: Send only the fields that were actually editable.
+            //   The `...(condition ? {field} : {})` spreads nothing when the condition is false,
+            //   so a locked field is left out of the request rather than sent back unchanged.
             await updateChallenge(challenge.id, {
                 title, description, tags,
                 ...(canChangeEnd ? {end_at: endAt} : {}),
                 ...(canChangeVotingEnd ? {voting_end_at: votingEndAt} : {}),
                 ...(canChangeStartAndLocation ? {start_at: startAt, ...coordinate} : {}),
             });
+
+            // STEP 4: Saved, so close the form
             onClose();
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Could not save this challenge.');
         } finally {
+            // Runs whether it worked or not, so the button can never stay stuck
             setBusy(false);
         }
     }
 
+    // DELETE THE CHALLENGE
+    // Only reached after the user confirms (see confirmDelete below).
     async function remove() {
         if (busy) return;
         setBusy(true);
         setError(null);
         try {
             await deleteChallenge(challenge.id);
+
+            // Its stats page has nothing left to show, so the caller sends the user elsewhere
             onDeleted();
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Could not delete this challenge.');
@@ -98,6 +137,8 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
             </View>
             <KeyboardAvoidingView style={formStyles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={formStyles.formContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
+                    {/* While saving or deleting, pointerEvents="none" makes the whole form
+                        ignore taps, so nothing can be changed mid-request */}
                     <View pointerEvents={busy ? 'none' : 'auto'} style={styles.fields}>
                         <Text style={formStyles.label}>Title</Text>
                         <TextInput accessibilityLabel="Challenge title" value={title} onChangeText={setTitle} maxLength={80} style={formStyles.input} />
@@ -155,6 +196,9 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
                     <Pressable accessibilityRole="button" onPress={save} disabled={busy || confirmDelete} style={[formStyles.button, styles.action, (busy || confirmDelete) && formStyles.buttonDisabled]}>
                         {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={formStyles.buttonText}>Save changes</Text>}
                     </Pressable>
+                    {/* Deleting takes two steps: the Delete button only swaps in this warning,
+                        and nothing is removed until the second button is pressed. Saving is
+                        disabled meanwhile, so the two actions can't be confused for each other. */}
                     {confirmDelete ? <View style={styles.deleteConfirmation}>
                         <Text style={styles.error}>Delete “{challenge.title}”? Its submission records will also be deleted. This cannot be undone.</Text>
                         <Pressable accessibilityRole="button" onPress={remove} disabled={busy} style={[styles.deleteButton, busy && formStyles.buttonDisabled]}>

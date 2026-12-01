@@ -1,6 +1,8 @@
 // CREATE CHALLENGE SCREEN
+// The route that opens the new-challenge form as its own page (see CreateChallengeForm.tsx).
 // Opened by the "Create challenge" button (blank form) and by "Give me a challenge"
 // (form filled in with the generated title, description and category).
+// Finishing or cancelling both go back to wherever the user opened it from.
 
 // KEY IMPORTS
 import {router, useLocalSearchParams} from 'expo-router';
