@@ -25,25 +25,87 @@ export default function SubmissionsGallery({visible, onClose}: {visible: boolean
     const [errorMessage, setErrorMessage] = useState<string|null>(null);
 
     // LOAD PHOTOS EACH TIME THE GALLERY OPENS
-    useEffect(() => {
-        if (!visible) return;
+    useEffect(function loadWhenOpened() {
+        // Nothing to load while the gallery is closed
+        if (!visible) {
+            return;
+        }
 
-        (async () => {
-            // STEP 1: Show the spinner and clear any old error
+        async function loadSubmissions() {
+            // Step 1: Show the spinner and clear any old error
             setIsLoading(true);
             setErrorMessage(null);
             try {
-                // STEP 2: Fetch this user's submissions from Supabase
-                setSubmissions(await fetchMySubmissions());
+                // Step 2: Fetch this user's submissions from Supabase
+                const result = await fetchMySubmissions();
+                setSubmissions(result);
             } catch (err) {
-                // STEP 3: If it fails, show a message instead of the grid
+                // Step 3: If it fails, show a message instead of the grid
                 console.error("Could not load submissions: ", err);
                 setErrorMessage('Could not load your submissions. Check your connection and try again.');
             } finally {
+                // Step 4: Hide the spinner either way
                 setIsLoading(false);
             }
-        })();
+        }
+        loadSubmissions();
     }, [visible]);
+
+    // Each tile is identified by its submission id
+    function getSubmissionKey(item: Submission) {
+        return item.id;
+    }
+
+    // One tile: the photo (or a play tile for videos) plus the challenge it was entered into
+    function renderSubmission({item}: {item: Submission}) {
+        // Step 1: Videos get a play tile, photos get the image itself
+        let media;
+        if (item.mediaType === 'video') {
+            media = (
+                <View accessible accessibilityLabel={`Video submitted to ${item.challengeTitle}`}>
+                    <VideoTile durationMs={item.durationMs} style={galleryStyles.image} />
+                </View>
+            );
+        } else {
+            media = (
+                <Image
+                    source={{uri: item.imageUrl}}
+                    style={galleryStyles.image}
+                    contentFit="cover"
+                    accessibilityLabel={`Photo submitted to ${item.challengeTitle}`}
+                />
+            );
+        }
+
+        // Step 2: Put the challenge's name underneath
+        return (
+            <View style={galleryStyles.tile}>
+                {media}
+                <Text style={galleryStyles.caption} numberOfLines={2}>{item.challengeTitle}</Text>
+            </View>
+        );
+    }
+
+    // The body: a spinner, an error, an empty message, or the grid
+    let body;
+    if (isLoading) {
+        body = <ActivityIndicator style={galleryStyles.centered} color={colors.active} />;
+    } else if (errorMessage) {
+        body = <Text style={[galleryStyles.centered, galleryStyles.message]}>{errorMessage}</Text>;
+    } else if (submissions.length === 0) {
+        body = <Text style={[galleryStyles.centered, galleryStyles.message]}>Nothing submitted yet. Enter a challenge to see your photos and videos here!</Text>;
+    } else {
+        body = (
+            <FlatList
+                data={submissions}
+                keyExtractor={getSubmissionKey}
+                numColumns={2}
+                contentContainerStyle={galleryStyles.grid}
+                columnWrapperStyle={galleryStyles.row}
+                renderItem={renderSubmission}
+            />
+        );
+    }
 
     // RENDER
     return(
@@ -51,7 +113,7 @@ export default function SubmissionsGallery({visible, onClose}: {visible: boolean
             <SafeAreaProvider>
                 <SafeAreaView style={galleryStyles.safe}>
 
-                    {/* 1. Header: title and close button */}
+                    {/* Step 1: Header: title and close button */}
                     <View style={galleryStyles.header}>
                         <Text style={galleryStyles.title}>My Submissions</Text>
                         <Pressable onPress={onClose} accessibilityLabel="Close gallery" hitSlop={12}>
@@ -59,40 +121,8 @@ export default function SubmissionsGallery({visible, onClose}: {visible: boolean
                         </Pressable>
                     </View>
 
-                    {/* 2. Body: spinner, error, empty message, or the photo grid */}
-                    {isLoading ? (
-                        <ActivityIndicator style={galleryStyles.centered} color={colors.active} />
-                    ) : errorMessage ? (
-                        <Text style={[galleryStyles.centered, galleryStyles.message]}>{errorMessage}</Text>
-                    ) : submissions.length === 0 ? (
-                        <Text style={[galleryStyles.centered, galleryStyles.message]}>Nothing submitted yet. Enter a challenge to see your photos and videos here!</Text>
-                    ) : (
-                        <FlatList
-                            data={submissions}
-                            keyExtractor={(item) => item.id}
-                            numColumns={2}
-                            contentContainerStyle={galleryStyles.grid}
-                            columnWrapperStyle={galleryStyles.row}
-                            renderItem={({item}) => (
-                                // 3. Each tile: the photo (or a play tile for videos) plus the challenge it was entered into
-                                <View style={galleryStyles.tile}>
-                                    {item.mediaType === 'video' ? (
-                                        <View accessible accessibilityLabel={`Video submitted to ${item.challengeTitle}`}>
-                                            <VideoTile durationMs={item.durationMs} style={galleryStyles.image} />
-                                        </View>
-                                    ) : (
-                                        <Image
-                                            source={{uri: item.imageUrl}}
-                                            style={galleryStyles.image}
-                                            contentFit="cover"
-                                            accessibilityLabel={`Photo submitted to ${item.challengeTitle}`}
-                                        />
-                                    )}
-                                    <Text style={galleryStyles.caption} numberOfLines={2}>{item.challengeTitle}</Text>
-                                </View>
-                            )}
-                        />
-                    )}
+                    {/* Step 2: Body: spinner, error, empty message, or the photo grid */}
+                    {body}
                 </SafeAreaView>
             </SafeAreaProvider>
         </Modal>

@@ -15,7 +15,10 @@ type VideoTileProps = {
 export default function VideoTile({durationMs, style}: VideoTileProps) {
     return (
         <View style={[style, styles.tile]}>
+            {/* Step 1: Play icon in the middle */}
             <Ionicons name="play-circle" size={48} color="#FFFFFF" />
+
+            {/* Step 2: Length badge in the corner, when the length is known */}
             {durationMs != null && (
                 <View style={styles.badge}>
                     <Ionicons name="videocam" size={12} color="#FFFFFF" />
