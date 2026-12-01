@@ -1,3 +1,8 @@
+// CHALLENGE DASHBOARD
+// The Create tab: a button for making a new challenge, and a list of the ones this user made.
+// Tapping a row opens its stats page, where editing and deleting live.
+
+// KEY IMPORTS
 import {useCallback, useState} from 'react';
 import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
 import {router, useFocusEffect} from 'expo-router';
@@ -9,21 +14,34 @@ import {theme} from '@/constants/theme';
 import {challengeListStyles as listStyles} from '@/constants/styles';
 import {describeChallengePhase, getChallengeDate, getChallengePhaseDisplay} from '@/utils/challenge-dates';
 
+// MAIN FUNCTION
+// This wrapper exists only to handle Retry. `revision` is used as the list's key, and changing
+// a key makes React replace the component with a fresh one, which restarts its load.
 export default function ChallengeDashboard() {
     const [revision, setRevision] = useState(0);
     return <DashboardList key={revision} onRetry={() => setRevision((value) => value + 1)} />;
 }
 
+// THE LIST
 function DashboardList({onRetry}: {onRetry: () => void}) {
+    // How far the screen's content must start below the notch or status bar
     const insets = useSafeAreaInsets();
+
     const [challenges, setChallenges] = useState<ChallengeLocation[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // LOAD THE USER'S CHALLENGES
+    // useFocusEffect runs each time the tab is opened, so a challenge created or deleted
+    // elsewhere is reflected on returning here.
     useFocusEffect(useCallback(() => {
+        // STEP 1: Track whether the tab is still open, so a reply that arrives after the user
+        //   has moved on is ignored rather than setting state on a screen that is gone
         let active = true;
         setLoading(true);
         setError(null);
+
+        // STEP 2: Fetch, logging the real error but showing the user a readable one
         fetchCreatedChallenges()
             .then((result) => {if (active) setChallenges(result);})
             .catch((err) => {
@@ -31,10 +49,14 @@ function DashboardList({onRetry}: {onRetry: () => void}) {
                 if (active) setError('Could not load your challenges. Please try again.');
             })
             .finally(() => {if (active) setLoading(false);});
+
+        // STEP 3: Called when the tab is left; flips the flag checked above
         return () => {active = false;};
     }, []));
 
+    // Worked out once per render, then reused for every row's phase label
     const today = getChallengeDate();
+
     return (
         <FlatList
             style={listStyles.fill}
@@ -53,6 +75,8 @@ function DashboardList({onRetry}: {onRetry: () => void}) {
                     <Text style={styles.sectionTitle}>Your challenges</Text>
                 </View>
             }
+            // Shown in place of the rows when there are none: a spinner while loading,
+            // the error with a Try again button if it failed, or a nudge if there simply are none.
             ListEmptyComponent={loading ? <ActivityIndicator color={theme.colors.active} accessibilityLabel="Loading your challenges" />
                 : error ? <View style={styles.status}>
                     <Text style={styles.hint} accessibilityRole="alert">{error}</Text>

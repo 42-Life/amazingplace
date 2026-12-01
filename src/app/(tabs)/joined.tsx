@@ -1,3 +1,9 @@
+// JOINED SCREEN
+// The "Joined" tab: every challenge the signed-in user has submitted to.
+// The list itself is ChallengeList, shared with Explore; this screen only loads the data
+// and says what each row should show underneath the title.
+
+// KEY IMPORTS
 import {useCallback, useState} from 'react';
 import {useFocusEffect} from 'expo-router';
 import ChallengeList from '@/components/explore/ChallengeList';
@@ -8,6 +14,8 @@ import {fetchParticipatingChallenges, type ParticipatingChallenge} from '@/lib/c
 import {describeChallengePhase} from '@/utils/challenge-dates';
 
 export default function JoinedScreen() {
+    // Bumped by Retry. It is used as the list's `key`, and changing a key makes React
+    // throw the old list away and build a fresh one, which restarts the load below.
     const [revision, setRevision] = useState(0);
 
     function ParticipatingChallengeList({onRetry}: {onRetry: () => void}) {
@@ -16,12 +24,18 @@ export default function JoinedScreen() {
         const [isLoading, setIsLoading] = useState(true);
         const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-        // Refresh when returning from a challenge so new submissions appear here.
+        // LOAD THE USER'S CHALLENGES
+        // useFocusEffect runs every time the tab is opened, not just the first time, so a
+        // challenge joined elsewhere in the app shows up on returning here.
         useFocusEffect(useCallback(() => {
+            // STEP 1: Track whether this screen is still showing.
+            //   If the user leaves before the request finishes, the reply arrives for a screen
+            //   that is gone; writing state then would warn and waste work, so it is skipped.
             let active = true;
             setIsLoading(true);
             setErrorMessage(null);
 
+            // STEP 2: Fetch, and show a readable message if it fails
             fetchParticipatingChallenges()
                 .then((result) => {if (active) setChallenges(result);})
                 .catch((error) => {
@@ -30,6 +44,7 @@ export default function JoinedScreen() {
                 })
                 .finally(() => {if (active) setIsLoading(false);});
 
+            // STEP 3: Called when the tab is left; flips the flag checked above
             return () => {active = false;};
         }, []));
 
@@ -45,6 +60,7 @@ export default function JoinedScreen() {
                 onSortChange={setSort}
                 emptyTitle="No participating challenges yet"
                 emptyMessage="Submit a photo to a challenge in Explore to see it here."
+                // Drawn under each row's title: when they joined, and where the challenge is up to
                 renderDetails={(challenge) => (
                     <View style={styles.participationTags}>
                         <Text style={styles.participationTag}>
