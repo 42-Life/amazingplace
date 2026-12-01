@@ -2,7 +2,6 @@
 import {Pressable, type ViewStyle} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-// import {buttonIcon} from '@/constants/styles';
 import {PhotoButtonProps} from '@/constants/types'
 import {theme} from '@/constants/theme'
 import {photoCaptureStyles} from "@/constants/styles";

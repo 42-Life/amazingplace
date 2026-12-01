@@ -13,9 +13,6 @@ import {STRIPE_PUBLISHABLE_KEY, STRIPE_URL_SCHEME} from "@/lib/stripe";
 import AuthForm from "@/components/auth/AuthForm";
 import WelcomeScreen from "@/components/auth/AuthWelcome";
 
-// DEV BYPASS
-const DEV_BYPASS_LOGIN = __DEV__;
-
 type AuthMode = 'signIn' | 'signUp';
 
 // MAIN FUNCTION

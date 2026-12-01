@@ -1,19 +1,31 @@
-import {Ionicons} from '@expo/vector-icons';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {CHALLENGE_TAGS, getChallengeTag,} from '@/utils/challenge-tags';
-import {type ChallengeTagId} from "@/constants/types";
+// CHALLENGE TAGS
+// Shows a challenge's categories as coloured pills. Used on the review step of the
+// new-challenge form.
+//
+// Read-only: to let someone pick categories, use ChallengeTagPicker.tsx.
 
+// KEY IMPORTS
+import {Ionicons} from '@expo/vector-icons';
+import {StyleSheet, Text, View} from 'react-native';
+import {getChallengeTag} from '@/utils/challenge-tags';
+
+// PROPS
 type ChallengeTagsProps = {
     tags: readonly string[] | null | undefined;
     /** Use optionA=true to switch to the stronger Option A colour treatment. */
     optionA?: boolean;
-    compact?: boolean;
+    compact?: boolean;      // smaller pills, for tighter spaces
 };
 
 export function ChallengeTags({tags, optionA = false, compact = false}: ChallengeTagsProps) {
+    // STEP 1: Look up each id, dropping any the app doesn't recognise
+    //   (a category removed since the challenge was saved would otherwise crash the map below)
     const validTags = (tags ?? []).map(getChallengeTag).filter((tag): tag is NonNullable<typeof tag> => Boolean(tag));
+
+    // STEP 2: Nothing left to show, so draw nothing rather than an empty row
     if (!validTags.length) return null;
 
+    // STEP 3: One pill per category, wrapping onto a new line when they run out of room
     return (
         <View style={styles.row}>
             {validTags.map((tag) => (
@@ -36,62 +48,12 @@ export function ChallengeTags({tags, optionA = false, compact = false}: Challeng
     );
 }
 
-type ChallengeTagPickerProps = {
-    value: ChallengeTagId[];
-    onChange: (next: ChallengeTagId[]) => void;
-    disabled?: boolean;
-};
-
-export function ChallengeTagPicker({value, onChange, disabled = false}: ChallengeTagPickerProps) {
-    const toggle = (id: ChallengeTagId) => {
-        if (value.includes(id)) {
-            onChange(value.filter((item) => item !== id));
-        } else if (value.length < 3) {
-            onChange([...value, id]);
-        }
-    };
-
-    return (
-        <View style={styles.pickerWrap}>
-            <Text style={styles.helper}>{value.length}/3 selected. Choose at least one category.</Text>
-            <View style={styles.row}>
-                {CHALLENGE_TAGS.map((tag) => {
-                    const selected = value.includes(tag.id);
-                    const unavailable = !selected && value.length >= 3;
-                    return (
-                        <Pressable
-                            key={tag.id}
-                            accessibilityRole="checkbox"
-                            accessibilityState={{checked: selected, disabled: disabled || unavailable}}
-                            disabled={disabled || unavailable}
-                            onPress={() => toggle(tag.id)}
-                            style={[
-                                styles.pill,
-                                {backgroundColor: selected ? tag.backgroundColor : '#F4F5F6'},
-                                selected && {borderColor: tag.color},
-                                !selected && styles.unselected,
-                                unavailable && styles.disabled,
-                            ]}
-                        >
-                            <Ionicons name={tag.icon} size={15} color={selected ? tag.color : '#64748B'} />
-                            <Text style={[styles.label, {color: '#172033'}]}>{tag.label}</Text>
-                            {selected && <Ionicons name="checkmark-circle" size={14} color={tag.color} />}
-                        </Pressable>
-                    );
-                })}
-            </View>
-        </View>
-    );
-}
-
+// STYLES
+// Kept here rather than in constants/styles.ts because nothing else uses them.
 const styles = StyleSheet.create({
     row: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
     pill: {flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 20, paddingHorizontal: 11, paddingVertical: 8, borderWidth: 1, borderColor: 'transparent'},
     label: {fontSize: 13, fontWeight: '600'},
     compactPill: {paddingHorizontal: 8, paddingVertical: 5, gap: 4},
     compactLabel: {fontSize: 11},
-    pickerWrap: {gap: 8},
-    helper: {fontSize: 13, color: '#64748B'},
-    unselected: {borderColor: '#E5E7EB'},
-    disabled: {opacity: 0.45},
 });
