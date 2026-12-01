@@ -1,7 +1,7 @@
 // CREATE CHALLENGE FORM
 // Three-step form for making a new challenge: details, then location (and radius), then a final review.
-// Used by the Challenges tab, and by the map's long-press (which passes in the location already chosen,
-// so step 2 only sets the radius).
+// Used by the Create tab, by "Give me a challenge" (which fills in the name, description and category),
+// and by the map's long-press (which passes in the location already chosen, so step 2 only sets the radius).
 
 // KEY IMPORTS
 import TextInput from '@/components/KeyboardTextInput';
@@ -40,7 +40,31 @@ const RADIUS_STEP_M = 25;
 const DEFAULT_RADIUS_M = 100;
 
 // Shown as "Nov 20, 2026" (the date is read at midday so time zones can't shift it a day)
-const formatDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'});
+function formatDate(value: string): string {
+    const date = new Date(`${value}T12:00:00`);
+    return date.toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'});
+}
+
+// ENTRY FEE CHECK
+// Blank means free. Anything else has to be a real amount Stripe will accept,
+// so a half-typed "0." can't become a challenge nobody can pay for.
+// Returns null while the amount is fine, and the reason when it isn't.
+function getPriceError(priceCents: number | null): string | null {
+    // Step 1: Not a readable amount yet
+    if (priceCents === null) {
+        return 'Enter an amount like 5 or 5.50.';
+    }
+    // Step 2: Paid, but under Stripe's minimum charge
+    if (priceCents > 0 && priceCents < MIN_PRICE_CENTS) {
+        return `A paid challenge must cost at least ${formatPrice(MIN_PRICE_CENTS)}.`;
+    }
+    // Step 3: Over the app's maximum
+    if (priceCents > MAX_PRICE_CENTS) {
+        return `A challenge can't cost more than ${formatPrice(MAX_PRICE_CENTS)}.`;
+    }
+    // Step 4: Free, or a usable price
+    return null;
+}
 
 const TOTAL_STEPS = 3;
 
@@ -51,22 +75,36 @@ type CreateChallengeFormProps = {
     fixedCoordinate?: LatLng,                           // location already chosen (map long-press); the user can't move it
     onCreated?: (created: ChallengeLocation) => void,   // called after a successful save; the form resets itself if absent
     onCancel?: () => void,                              // shows a Cancel button on step 1 when given
+    initialTitle?: string,                              // starting name (from "Give me a challenge")
+    initialDescription?: string,                        // starting description (from "Give me a challenge")
+    initialTags?: ChallengeTagId[],                     // starting categories (from "Give me a challenge")
 }
 
 
 // MAIN FUNCTION
-export default function CreateChallengeForm({fixedCoordinate, onCreated, onCancel}: CreateChallengeFormProps) {
+export default function CreateChallengeForm({fixedCoordinate, onCreated, onCancel, initialTitle = '', initialDescription = '', initialTags = []}: CreateChallengeFormProps) {
     const {colors} = theme;
-    const startCoordinate = fixedCoordinate ?? {latitude: START_REGION.latitude, longitude: START_REGION.longitude};
-    const stepTitles = ['Details', fixedCoordinate ? 'Radius' : 'Location', 'Review'];
 
-    // Form state
+    // Where the pin starts: the chosen spot if there is one, otherwise BU
+    let startCoordinate = {latitude: START_REGION.latitude, longitude: START_REGION.longitude};
+    if (fixedCoordinate) {
+        startCoordinate = fixedCoordinate;
+    }
+
+    // Step 2 sets only the radius when the location was already chosen on the map
+    let locationStepTitle = 'Location';
+    if (fixedCoordinate) {
+        locationStepTitle = 'Radius';
+    }
+    const stepTitles = ['Details', locationStepTitle, 'Review'];
+
+    // Form state (name, description and categories may start filled in by "Give me a challenge")
     const [step, setStep] = useState(1);
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
+    const [title, setTitle] = useState(initialTitle);
+    const [description, setDescription] = useState(initialDescription);
     const [mediaType, setMediaType] = useState<MediaType>('photo');  // whether entries are photos or videos
     const [priceText, setPriceText] = useState('');                  // entry fee as typed, in dollars ('' = free)
-    const [tags, setTags] = useState<ChallengeTagId[]>([]);          // 1 to 3 categories
+    const [tags, setTags] = useState<ChallengeTagId[]>(initialTags); // 1 to 3 categories
     const [coordinate, setCoordinate] = useState(startCoordinate);   // the spot under the pin
     const [radiusM, setRadiusM] = useState(DEFAULT_RADIUS_M);        // entries must be taken within this many meters of the pin
     const [startAt, setStartAt] = useState(getChallengeDate());      // first day of the challenge, YYYY-MM-DD (starts as today)
@@ -75,21 +113,20 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
     const [isSubmitting, setIsSubmitting] = useState(false);         // true while saving; blocks double submits
 
     // ENTRY FEE
-    //   Blank means free. Anything else has to be a real amount Stripe will accept,
-    //   so a half-typed "0." can't become a challenge nobody can pay for.
-    //   priceError is null while the field is fine, and the reason when it isn't.
-    const priceCents = priceText.trim() === '' ? 0 : parsePrice(priceText);
-    const priceError = priceCents === null ? 'Enter an amount like 5 or 5.50.'
-        : priceCents > 0 && priceCents < MIN_PRICE_CENTS ? `A paid challenge must cost at least ${formatPrice(MIN_PRICE_CENTS)}.`
-        : priceCents > MAX_PRICE_CENTS ? `A challenge can't cost more than ${formatPrice(MAX_PRICE_CENTS)}.`
-        : null;
+    //   Blank means free (0 cents). parsePrice gives null for anything it can't read.
+    let priceCents: number | null = 0;
+    if (priceText.trim() !== '') {
+        priceCents = parsePrice(priceText);
+    }
+    const priceError = getPriceError(priceCents);
 
     // Step 1 is only done once both fields have text, a category is picked, all three dates are picked, and the fee is usable
-    const isDetailsValid = title.trim().length > 0 && description.trim().length > 0 && tags.length > 0
-        && startAt !== '' && endAt !== '' && votingEndAt !== '' && priceError === null;
+    const hasText = title.trim().length > 0 && description.trim().length > 0;
+    const hasDates = startAt !== '' && endAt !== '' && votingEndAt !== '';
+    const isDetailsValid = hasText && tags.length > 0 && hasDates && priceError === null;
 
     // Changing the start date clears end dates that would now come before it
-    const changeStartAt = (value: string) => {
+    function changeStartAt(value: string) {
         setStartAt(value);
         if (endAt && value && endAt < value) {
             setEndAt('');
@@ -99,18 +136,52 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
 
     // Picking when entries close also picks when voting ends (DEFAULT_VOTING_DAYS later),
     //   unless the user already chose a voting end date that still comes after it
-    const changeEndAt = (value: string) => {
+    function changeEndAt(value: string) {
         setEndAt(value);
-        if (value && (!votingEndAt || votingEndAt <= value)) setVotingEndAt(addDays(value, DEFAULT_VOTING_DAYS));
+        const needsVotingEnd = !votingEndAt || votingEndAt <= value;
+        if (value && needsVotingEnd) {
+            setVotingEndAt(addDays(value, DEFAULT_VOTING_DAYS));
+        }
     }
-    const canGoNext = step === 1 ? isDetailsValid : true;
 
-    // Wording that changes with the entry type
-    const captureVerb = mediaType === 'video' ? 'film' : 'photograph';       // "What should people film?"
-    const radiusLabel = `${mediaType === 'video' ? 'Video' : 'Photo'} radius`;
+    // The line under the entry fee: the problem if there is one, otherwise what the fee means
+    let priceHint = 'Leave this blank to let anyone enter for free.';
+    if (priceError) {
+        priceHint = priceError;
+    } else if (priceCents) {
+        priceHint = `People pay ${formatPrice(priceCents)} once to enter. This can’t be changed later.`;
+    }
+
+    // Only step 1 can block the Next button
+    let canGoNext = true;
+    if (step === 1) {
+        canGoNext = isDetailsValid;
+    }
+
+    // Wording that changes with the entry type, e.g. "What should participants film?"
+    let captureVerb = 'photograph';
+    let radiusLabel = 'Photo radius';
+    if (mediaType === 'video') {
+        captureVerb = 'film';
+        radiusLabel = 'Video radius';
+    }
+
+    // The radius slider moves in steps of RADIUS_STEP_M meters
+    function changeRadius(value: number) {
+        const roundedRadius = Math.round(value / RADIUS_STEP_M) * RADIUS_STEP_M;
+        setRadiusM(roundedRadius);
+    }
+
+    // Footer buttons move between steps
+    function goToPreviousStep() {
+        setStep(step - 1);
+    }
+    function goToNextStep() {
+        setStep(step + 1);
+    }
 
     // Reset the form back to a blank step 1
-    const resetForm = () => {
+    function resetForm() {
         setStep(1);
         setTitle('');
         setDescription('');
@@ -125,31 +196,52 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
     }
 
     // Back to a blank form, unless the caller wants to take over
-    const finish = (created: ChallengeLocation) => {
-        if (onCreated) onCreated(created);
-        else resetForm();
+    function finish(created: ChallengeLocation) {
+        if (onCreated) {
+            onCreated(created);
+        } else {
+            resetForm();
+        }
     }
 
     // KEY HANDLER: SUBMIT
-    const submit = async () => {
-        if (isSubmitting) return;
+    async function submit() {
+        // Step 1: Ignore extra taps while a save is already running
+        if (isSubmitting) {
+            return;
+        }
         setIsSubmitting(true);
-        try {
-            // STEP 1: Save the challenge
-            //   priceCents is null only while the field is mid-edit, which isDetailsValid blocks
-            const created = await createChallenge({title, description, ...coordinate, radius_m: radiusM, start_at: startAt, end_at: endAt, voting_end_at: votingEndAt, media_type: mediaType, price_cents: priceCents ?? 0, tags});
 
-            // STEP 2: Confirm success
+        try {
+            // Step 2: Save the challenge
+            //   priceCents is null only while the field is mid-edit, which isDetailsValid blocks
+            const created = await createChallenge({
+                title: title,
+                description: description,
+                latitude: coordinate.latitude,
+                longitude: coordinate.longitude,
+                radius_m: radiusM,
+                start_at: startAt,
+                end_at: endAt,
+                voting_end_at: votingEndAt,
+                media_type: mediaType,
+                price_cents: priceCents ?? 0,
+                tags: tags,
+            });
+
+            // Step 3: Confirm success, then close or reset the form
             Alert.alert('Challenge created', `"${created.title}" is now live on the map.`);
             finish(created);
         } catch (err: any) {
+            // Step 4: Show what went wrong
             Alert.alert('Could not create challenge', err?.message ?? 'Something went wrong. Please try again.');
         } finally {
+            // Step 5: Let the user tap the button again
             setIsSubmitting(false);
         }
     }
 
-    // STEP 1: NAME AND DESCRIPTION
+    // FORM STEP 1: NAME, DESCRIPTION, CATEGORIES, FEE AND DATES
     function DetailsStep() {
         return(
             <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -197,11 +289,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                         keyboardType="decimal-pad"
                         maxLength={9}
                     />
-                    <Text style={[styles.hint, priceError ? styles.errorHint : null]}>
-                        {priceError ?? (priceCents
-                            ? `People pay ${formatPrice(priceCents)} once to enter. This can’t be changed later.`
-                            : 'Leave this blank to let anyone enter for free.')}
-                    </Text>
+                    <Text style={[styles.hint, priceError ? styles.errorHint : null]}>{priceHint}</Text>
 
                     <Text style={styles.label}>Start date</Text>
                     <DateSelector
@@ -237,7 +325,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
         )
     }
 
-    // STEP 2: PICK LOCATION AND RADIUS
+    // FORM STEP 2: PICK LOCATION AND RADIUS
     //   The pin never moves on screen. The user drags the map under it,
     //   and whatever is at the centre when they let go is the location.
     //   The slider below sets how far from the pin entries may be taken (drawn as a circle).
@@ -259,7 +347,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                     minimumValue={MIN_RADIUS_M}
                     maximumValue={MAX_RADIUS_M}
                     step={RADIUS_STEP_M}
-                    onValueChange={(value) => setRadiusM(Math.round(value / RADIUS_STEP_M) * RADIUS_STEP_M)}
+                    onValueChange={changeRadius}
                     minimumTrackTintColor={colors.active}
                     accessibilityLabel={radiusLabel}
                 />
@@ -269,7 +357,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
         )
     }
 
-    // STEP 3: REVIEW EVERYTHING BEFORE SUBMITTING
+    // FORM STEP 3: REVIEW EVERYTHING BEFORE SUBMITTING
     function ReviewStep() {
         return(
             <ScrollView style={styles.body} contentContainerStyle={styles.formContent}>
@@ -312,6 +400,11 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
         )
     }
 
+    // One piece of the progress bar per step, filled in for steps already reached
+    function renderProgressSegment(stepTitle: string, index: number) {
+        return <View key={stepTitle} style={[styles.progressSegment, index < step && styles.progressSegmentDone]} />;
+    }
+
     return(
         <SafeAreaView style={styles.safe} edges={['top']}>
             {/* HEADER: title, which step we're on, and a progress bar */}
@@ -319,9 +412,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                 <Text style={styles.title}>New Challenge</Text>
                 <Text style={styles.stepLabel}>Step {step} of {TOTAL_STEPS}: {stepTitles[step - 1]}</Text>
                 <View style={styles.progressTrack}>
-                    {stepTitles.map((_, i) => (
-                        <View key={i} style={[styles.progressSegment, i < step && styles.progressSegmentDone]} />
-                    ))}
+                    {stepTitles.map(renderProgressSegment)}
                 </View>
             </View>
 
@@ -343,7 +434,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                 {step > 1 && (
                     <Pressable
                         style={[styles.button, styles.buttonSecondary, isSubmitting && styles.buttonDisabled]}
-                        onPress={() => setStep(step - 1)}
+                        onPress={goToPreviousStep}
                         disabled={isSubmitting}
                     >
                         <Text style={[styles.buttonText, styles.buttonTextSecondary]}>Back</Text>
@@ -352,7 +443,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                 {step < TOTAL_STEPS ? (
                     <Pressable
                         style={[styles.button, !canGoNext && styles.buttonDisabled]}
-                        onPress={() => setStep(step + 1)}
+                        onPress={goToNextStep}
                         disabled={!canGoNext}
                     >
                         <Text style={styles.buttonText}>Next</Text>
