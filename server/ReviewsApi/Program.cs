@@ -20,6 +20,13 @@
 //
 // Leave EXPO_PUBLIC_REVIEWS_API_URL out and the app talks to Supabase directly, as it did
 // before this service existed. Nothing breaks when it isn't running.
+//
+// To host it (see Dockerfile), set the two values as environment variables on the host rather
+// than in appsettings.json, so no keys end up in the repo. A colon becomes a double underscore:
+//   Supabase__Url=https://<project>.supabase.co
+//   Supabase__AnonKey=<publishable key>
+// Then point the app at the hosted https:// address. It must be https — iOS blocks plain http
+// to anything other than localhost or a LAN address.
 
 using ReviewsApi;
 
@@ -54,11 +61,18 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
+// STEP 3: When hosted, listen on the port the host hands us
+//   Render, Railway, Fly and friends pick a port and pass it in as PORT, then route traffic
+//   there. Ignoring it means the host finds nothing listening and the deploy looks dead.
+//   Nothing sets PORT locally, so this is skipped and the usual 5166 is used.
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port)) builder.WebHost.UseUrls($"http://+:{port}");
+
 var app = builder.Build();
 
 app.UseCors();
 
-// STEP 3: Turn any Problem we threw into a JSON error the app can show the user
+// STEP 4: Turn any Problem we threw into a JSON error the app can show the user
 //   Everything else becomes a plain 500, so internal details never reach the client.
 app.Use(async (context, next) =>
 {
@@ -79,11 +93,11 @@ app.Use(async (context, next) =>
     }
 });
 
-// STEP 4: Wire up the routes (see Reviews.cs and Ratings.cs)
+// STEP 5: Wire up the routes (see Reviews.cs and Ratings.cs)
 Reviews.Map(app);
 Ratings.Map(app);
 
-// STEP 5: A plain health check, so you can confirm the service is up before demoing
+// STEP 6: A plain health check, so you can confirm the service is up before demoing
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
