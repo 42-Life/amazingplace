@@ -2,11 +2,17 @@
 // Casting and changing a vote. Each account gets one vote per challenge (enforced by the votes table),
 // and nobody can vote for their own submission (enforced by the prevent_self_vote trigger).
 
+// Each function has two ways of doing its job:
+//   - through the C# service in server/ReviewsApi, when EXPO_PUBLIC_REVIEWS_API_URL is set
+//   - straight to Supabase otherwise, which is how this worked before the service existed
+// The checks below pick between them. Either way the rules above are enforced by the database,
+// not here, so both routes behave the same.
+
 // KEY IMPORTS
 import { supabase } from '@/lib/supabase';
 import { fetchMyAccount } from '@/lib/accounts';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
-import type { Vote } from '@/constants/types';
+import * as reviewsApi from '@/lib/reviews-api';
 
 
 // The columns every vote query asks for
@@ -23,6 +29,9 @@ export type ChallengeVotes = {
 
 // FETCH CHALLENGE VOTES
 export async function fetchChallengeVotes(challengeId: string): Promise<ChallengeVotes> {
+    // Hand off to the C# service when it is set up (it does the counting itself)
+    if (reviewsApi.isReviewsApiEnabled) return reviewsApi.fetchRatings(challengeId);
+
     const account = await fetchMyAccount();
     // Every vote, not just the first 1000 (see fetch-all-rows.ts). Ordered by id so the pages don't overlap.
     const data = await fetchAllRows<{account_id: string; submission_id: string}>((from, to) => supabase
@@ -44,17 +53,21 @@ export async function fetchChallengeVotes(challengeId: string): Promise<Challeng
 
 // SUBMIT VOTE
 // Casts the signed-in user's vote for a submission. Fails if they already voted in this challenge.
-export async function submitVote(challengeId: string, submissionId: string): Promise<Vote> {
+export async function submitVote(challengeId: string, submissionId: string): Promise<void> {
+    // Hand off to the C# service when it is set up
+    if (reviewsApi.isReviewsApiEnabled) {
+        await reviewsApi.castRating(challengeId, submissionId);
+        return;
+    }
+
     // STEP 1: Make sure the user is signed in
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
 
-    // STEP 2: Save the vote and ask the database to send the saved row back
-    const {data, error} = await supabase
+    // STEP 2: Save the vote
+    const {error} = await supabase
         .from('votes')
-        .insert({account_id: account.id, challenge_id: challengeId, submission_id: submissionId})
-        .select(VOTE_FIELDS)
-        .single();
+        .insert({account_id: account.id, challenge_id: challengeId, submission_id: submissionId});
 
     // STEP 3: Turn known database errors into readable ones
     //   23505 = unique rule broken (already voted in this challenge)
@@ -62,13 +75,18 @@ export async function submitVote(challengeId: string, submissionId: string): Pro
     if (error?.code === '23505') throw new Error('You already voted in this challenge.');
     if (error?.code === '23503') throw new Error('That submission is no longer in this challenge.');
     if (error) throw error;
-    return data as Vote;
 }
 
 
 // UPDATE VOTE
 // Moves the signed-in user's existing vote in a challenge to a different submission.
-export async function updateVote(challengeId: string, submissionId: string): Promise<Vote> {
+export async function updateVote(challengeId: string, submissionId: string): Promise<void> {
+    // Hand off to the C# service when it is set up
+    if (reviewsApi.isReviewsApiEnabled) {
+        await reviewsApi.moveRating(challengeId, submissionId);
+        return;
+    }
+
     // STEP 1: Make sure the user is signed in
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
@@ -86,13 +104,18 @@ export async function updateVote(challengeId: string, submissionId: string): Pro
     if (error?.code === '23503') throw new Error('That submission is no longer in this challenge.');
     if (error) throw error;
     if (!data) throw new Error('You haven’t voted in this challenge yet.');
-    return data as Vote;
 }
 
 
 // REMOVE VOTE
 // Takes back the signed-in user's vote in a challenge.
 export async function removeVote(challengeId: string): Promise<void> {
+    // Hand off to the C# service when it is set up
+    if (reviewsApi.isReviewsApiEnabled) {
+        await reviewsApi.withdrawRating(challengeId);
+        return;
+    }
+
     // STEP 1: Make sure the user is signed in
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');

@@ -2,10 +2,17 @@
 // Writing, editing, deleting and loading the comments under a submission.
 // A user can leave as many comments as they like; they can only edit or delete their own
 // (enforced by the comments table's row level security).
+//
+// Each function has two ways of doing its job:
+//   - through the C# service in server/ReviewsApi, when EXPO_PUBLIC_REVIEWS_API_URL is set
+//   - straight to Supabase otherwise, which is how this worked before the service existed
+// The checks below pick between them. Everything outside this file calls these functions the
+// same way either way, so no screen needs to know which one is in use.
 
 // KEY IMPORTS
 import { supabase } from '@/lib/supabase';
 import { fetchMyAccount } from '@/lib/accounts';
+import * as reviewsApi from '@/lib/reviews-api';
 import type { Comment } from '@/constants/types';
 
 
@@ -49,27 +56,15 @@ function cleanBody(body: string): string {
 }
 
 
-// FETCH COMMENTS
-// Every comment under one submission, oldest first.
-export async function fetchComments(submissionId: string): Promise<Comment[]> {
-    const account = await fetchMyAccount();
-    const {data, error} = await supabase
-        .from('comments')
-        .select(COMMENT_FIELDS)
-        .eq('submission_id', submissionId)
-        .order('created_at', {ascending: true})
-        .overrideTypes<CommentRow[], {merge: false}>();
-    if (error) throw error;
-    return (data ?? []).map((row) => toComment(row, account?.id));
-}
-
-
 // FETCH A PAGE OF COMMENTS
 // The next `limit` comments under a submission, oldest first, skipping the first `offset`.
 // Used by the submission page, which loads more as the user scrolls down.
 //   Fewer rows back than `limit` means there are no more to load.
 //   Oldest first keeps the paging steady: new comments land at the end, not in the middle.
 export async function fetchCommentsPage(submissionId: string, offset: number, limit = 20): Promise<Comment[]> {
+    // Hand off to the C# service when it is set up
+    if (reviewsApi.isReviewsApiEnabled) return reviewsApi.fetchReviewsPage(submissionId, offset, limit);
+
     const account = await fetchMyAccount();
     const {data, error} = await supabase
         .from('comments')
@@ -87,6 +82,9 @@ export async function fetchCommentsPage(submissionId: string, offset: number, li
 // CREATE COMMENT
 // Posts a comment under a submission as the signed-in user.
 export async function createComment(submissionId: string, body: string): Promise<Comment> {
+    // Hand off to the C# service when it is set up (it checks the text itself)
+    if (reviewsApi.isReviewsApiEnabled) return reviewsApi.createReview(submissionId, body);
+
     // STEP 1: Make sure the user is signed in and the text is usable
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
@@ -112,6 +110,9 @@ export async function createComment(submissionId: string, body: string): Promise
 // Changes the text of one of the signed-in user's own comments.
 // The database stamps edited_at itself, so the returned comment carries the new time.
 export async function updateComment(commentId: string, body: string): Promise<Comment> {
+    // Hand off to the C# service when it is set up
+    if (reviewsApi.isReviewsApiEnabled) return reviewsApi.updateReview(commentId, body);
+
     // STEP 1: Make sure the user is signed in and the text is usable
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
@@ -136,6 +137,9 @@ export async function updateComment(commentId: string, body: string): Promise<Co
 // DELETE COMMENT
 // Removes one of the signed-in user's own comments.
 export async function deleteComment(commentId: string): Promise<void> {
+    // Hand off to the C# service when it is set up
+    if (reviewsApi.isReviewsApiEnabled) return reviewsApi.deleteReview(commentId);
+
     // STEP 1: Make sure the user is signed in
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
