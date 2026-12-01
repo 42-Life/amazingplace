@@ -2,20 +2,34 @@
 // Challenge dates are calendar days (YYYY-MM-DD), so a challenge stays open through that entire local day.
 // No imports, so the tests can load this file directly.
 
-import { theme } from "@/constants/theme";
-
+// TODAY AS A CHALLENGE DATE
 // end_at is a date, so challenges remain active through that entire local day.
+// Turns a Date into YYYY-MM-DD using the phone's local calendar day.
 export function getChallengeDate(date = new Date()): string {
+    // Step 1: Read the local year, month and day (getMonth counts from 0, so add 1)
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
+    // Step 2: Join them with dashes, each padded to two digits
     return `${year}-${month}-${day}`;
 }
 
+// DATE CHECK
+// True only for a real calendar day written as YYYY-MM-DD (so "2026-02-30" is rejected).
 export function isValidChallengeDate(value: string): boolean {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    // Step 1: Must look like YYYY-MM-DD
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+    }
+
+    // Step 2: Must be a date JavaScript can read
     const date = new Date(`${value}T12:00:00`);
-    return !Number.isNaN(date.getTime()) && getChallengeDate(date) === value;
+    if (Number.isNaN(date.getTime())) {
+        return false;
+    }
+
+    // Step 3: Must come back the same, which catches days that roll over (Feb 30 becomes Mar 2)
+    return getChallengeDate(date) === value;
 }
 
 // The day `days` after (or before, if negative) a YYYY-MM-DD date.
@@ -28,7 +42,8 @@ export function addDays(value: string, days: number): string {
 
 // Shown as "Nov 20, 2026" (read at midday so time zones can't shift it a day)
 export function formatChallengeDate(value: string): string {
-    return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'});
+    const date = new Date(`${value}T12:00:00`);
+    return date.toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'});
 }
 
 
@@ -45,36 +60,65 @@ export type ChallengePhase = 'upcoming' | 'entry' | 'voting' | 'closed';
 // How long voting lasts unless the creator picks otherwise (the database uses the same default)
 export const DEFAULT_VOTING_DAYS = 3;
 
-type ChallengeSchedule = {start_at: string; end_at: string; voting_end_at: string};
+export type ChallengeSchedule = {start_at: string; end_at: string; voting_end_at: string};
 
+// WHICH PHASE IS A CHALLENGE IN?
 export function getChallengePhase({start_at, end_at, voting_end_at}: ChallengeSchedule, today = getChallengeDate()): ChallengePhase {
     // YYYY-MM-DD strings sort like dates, so plain comparisons work
-    if (today < start_at) return 'upcoming';
-    if (today <= end_at) return 'entry';
-    if (today <= voting_end_at) return 'voting';
+    // Step 1: Before the first day
+    if (today < start_at) {
+        return 'upcoming';
+    }
+    // Step 2: From the first day through the last day of entries
+    if (today <= end_at) {
+        return 'entry';
+    }
+    // Step 3: After entries close, through the last day of voting
+    if (today <= voting_end_at) {
+        return 'voting';
+    }
+    // Step 4: After voting ends
     return 'closed';
 }
 
 // The first day of voting: the day after entries close
-export const getVotingStartDate = (challenge: Pick<ChallengeSchedule, 'end_at'>) => addDays(challenge.end_at, 1);
+export function getVotingStartDate(challenge: Pick<ChallengeSchedule, 'end_at'>): string {
+    return addDays(challenge.end_at, 1);
+}
 
 // Why the user can't vote right now, written for an alert. null while voting is open.
 export function getVotingClosedMessage(challenge: ChallengeSchedule, today = getChallengeDate()): string | null {
-    switch (getChallengePhase(challenge, today)) {
-        case 'voting': return null;
-        case 'closed': return `Voting ended on ${formatChallengeDate(challenge.voting_end_at)}.`;
-        default: return `Voting opens on ${formatChallengeDate(getVotingStartDate(challenge))}, after entries close.`;
+    // Step 1: Work out the phase
+    const phase = getChallengePhase(challenge, today);
+
+    // Step 2: Voting is open, so nothing to explain
+    if (phase === 'voting') {
+        return null;
     }
+    // Step 3: Voting is over
+    if (phase === 'closed') {
+        return `Voting ended on ${formatChallengeDate(challenge.voting_end_at)}.`;
+    }
+    // Step 4: Voting hasn't started yet (upcoming or entry)
+    return `Voting opens on ${formatChallengeDate(getVotingStartDate(challenge))}, after entries close.`;
 }
 
 // One line saying where the challenge stands, e.g. "Entries close Dec 7, 2026"
 export function describeChallengePhase(challenge: ChallengeSchedule, today = getChallengeDate()): string {
-    switch (getChallengePhase(challenge, today)) {
-        case 'upcoming': return `Entries open ${formatChallengeDate(challenge.start_at)}`;
-        case 'entry': return `Entries close ${formatChallengeDate(challenge.end_at)}`;
-        case 'voting': return `Voting ends ${formatChallengeDate(challenge.voting_end_at)}`;
-        case 'closed': return `Voting ended ${formatChallengeDate(challenge.voting_end_at)}`;
+    // Step 1: Work out the phase
+    const phase = getChallengePhase(challenge, today);
+
+    // Step 2: Pick the date that matters most for that phase
+    if (phase === 'upcoming') {
+        return `Entries open ${formatChallengeDate(challenge.start_at)}`;
     }
+    if (phase === 'entry') {
+        return `Entries close ${formatChallengeDate(challenge.end_at)}`;
+    }
+    if (phase === 'voting') {
+        return `Voting ends ${formatChallengeDate(challenge.voting_end_at)}`;
+    }
+    return `Voting ended ${formatChallengeDate(challenge.voting_end_at)}`;
 }
 
 // Short label for lists, e.g. on the challenge dashboard
@@ -84,19 +128,3 @@ export const CHALLENGE_PHASE_LABELS: Record<ChallengePhase, string> = {
     voting: 'Voting',
     closed: 'Closed',
 };
-
-export const CHALLENGE_PHASE_STYLES: Record<ChallengePhase, string> = {
-    upcoming: theme.challengePhases.upcoming,
-    entry: theme.challengePhases.entry,
-    voting: theme.challengePhases.voting,
-    closed: theme.challengePhases.closed,
-}
-
-export function getChallengePhaseDisplay(challenge: ChallengeSchedule, today = getChallengeDate()) {
-    const phase = getChallengePhase(challenge, today);
-    return {
-        phase,
-        label: CHALLENGE_PHASE_LABELS[phase],
-        color: CHALLENGE_PHASE_STYLES[phase],
-    };
-}

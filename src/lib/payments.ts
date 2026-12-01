@@ -132,7 +132,8 @@ export async function startEntryPayment(challengeId: string): Promise<EntryPayme
 
 
 // Pull the message out of a FunctionsHttpError, whose detail sits in an unread Response.
-async function readFunctionError(error: unknown): Promise<string | null> {
+// Also used by src/lib/challenge-ideas.ts.
+export async function readFunctionError(error: unknown): Promise<string | null> {
     const response = (error as {context?: Response})?.context;
     if (!(response instanceof Response)) return null;
     try {

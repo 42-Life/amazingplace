@@ -77,12 +77,16 @@ export async function uploadSubmission(
     const challengeId = challenge.id;
     const {mediaType, uri} = capture;
 
-    // STEP 0: Stop before uploading anything if entries aren't open (e.g. the camera stayed open past midnight
+    // Step 0: Stop before uploading anything if entries aren't open (e.g. the camera stayed open past midnight
     //   on the last day), if the challenge wants the other kind of entry, or if it was taken outside the
     //   challenge area. The database checks the dates and the type too.
     const phase = getChallengePhase(challenge);
-    if (phase === 'upcoming') throw new SubmissionError(`Entries open on ${formatChallengeDate(challenge.start_at)}.`);
-    if (phase !== 'entry') throw new SubmissionError(`Entries closed on ${formatChallengeDate(challenge.end_at)}.`);
+    if (phase === 'upcoming') {
+        throw new SubmissionError(`Entries open on ${formatChallengeDate(challenge.start_at)}.`);
+    }
+    if (phase !== 'entry') {
+        throw new SubmissionError(`Entries closed on ${formatChallengeDate(challenge.end_at)}.`);
+    }
     if (mediaType !== challenge.media_type) {
         throw new SubmissionError(`This challenge only accepts ${challenge.media_type}s.`);
     }
@@ -91,39 +95,43 @@ export async function uploadSubmission(
     checkCaptureLocation(challenge, location, mediaType);
     if (capture.mediaType === 'video') {
         checkCaptureLocation(challenge, capture.endLocation, 'video');
-        if (!isValidVideoDuration(capture.durationMs)) throw new SubmissionError('Videos must be between 1 and 30 seconds long.');
+        if (!isValidVideoDuration(capture.durationMs)) {
+            throw new SubmissionError('Videos must be between 1 and 30 seconds long.');
+        }
     }
 
-    // STEP 1: Get the signed-in user (the app only shows its screens to signed-in users)
+    // Step 1: Get the signed-in user (the app only shows its screens to signed-in users)
     const {data: {session}} = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) throw new Error('Please sign in first.');
 
-    // STEP 2: Work out the file type and its path in storage: <userId>/<challengeId>-<timestamp>.<ext>
+    // Step 2: Work out the file type and its path in storage: <userId>/<challengeId>-<timestamp>.<ext>
     //   Starting with the user's ID is required, since the storage rules only let
     //   users upload into their own folder.
     //   The camera always saves photos as JPEG; videos are .mov on iOS and .mp4 on Android
-    const file = mediaType === 'photo'
-        ? {extension: 'jpg', contentType: 'image/jpeg'}
-        : getVideoFile(uri);
+    let file: {extension: string, contentType: string} = {extension: 'jpg', contentType: 'image/jpeg'};
+    if (mediaType === 'video') {
+        file = getVideoFile(uri);
+    }
     const filePath = `${user.id}/${challengeId}-${Date.now()}.${file.extension}`;
     const bucket = BUCKETS[mediaType];
 
-    // STEP 3: Read the file off the phone as raw bytes
+    // Step 3: Read the file off the phone as raw bytes
     //   React Native can't upload a file object directly, so we send the bytes instead.
     //   Videos are capped at 30 s, which keeps them small enough to hold in memory
-    const fileBytes = await fetch(uri).then((response) => response.arrayBuffer());
+    const fileResponse = await fetch(uri);
+    const fileBytes = await fileResponse.arrayBuffer();
     if (mediaType === 'video' && fileBytes.byteLength > MAX_VIDEO_BYTES) {
         throw new SubmissionError('This video is too large to upload. Try recording a shorter one.');
     }
 
-    // STEP 4: Upload the bytes to the matching storage bucket
+    // Step 4: Upload the bytes to the matching storage bucket
     const {error: uploadError} = await supabase.storage
         .from(bucket)
         .upload(filePath, fileBytes, {contentType: file.contentType});
     if (uploadError) throw uploadError;
 
-    // STEP 5: Record the submission in the database (account_id is filled in automatically from the signed-in user's account)
+    // Step 5: Record the submission in the database (account_id is filled in automatically from the signed-in user's account)
     //   image_path holds the file's path for both photos and videos
     const {error: insertError} = await supabase
         .from('submissions')
@@ -136,7 +144,7 @@ export async function uploadSubmission(
             longitude: location.longitude,
         });
 
-    // STEP 6: If saving the submission failed, delete the uploaded file so nothing is left orphaned
+    // Step 6: If saving the submission failed, delete the uploaded file so nothing is left orphaned
     if (insertError) {
         //   Supabase methods resolve with {error} instead of throwing, so check it:
         //   a silent failure here leaves the orphaned file this step exists to prevent
@@ -145,7 +153,7 @@ export async function uploadSubmission(
         throw insertError;
     }
 
-    // STEP 7: Return the file's public link, so the app can display it later
+    // Step 7: Return the file's public link, so the app can display it later
     return getMediaUrl(mediaType, filePath);
 }
 
@@ -282,11 +290,11 @@ export async function fetchSubmissionStatsRows(challengeId: string): Promise<Sub
 // FETCH MY SUBMISSIONS
 // Gets every photo and video the signed-in user has submitted, newest first (used by the gallery)
 export async function fetchMySubmissions(): Promise<Submission[]> {
-    // STEP 1: Get the signed-in user's account
+    // Step 1: Get the signed-in user's account
     const account = await fetchMyAccount();
     if (!account) return [];
 
-    // STEP 2: Ask the database for this user's submissions,
+    // Step 2: Ask the database for this user's submissions,
     //   including each one's challenge title (joined through challenge_id)
     const {data, error} = await supabase
         .from('submissions')
@@ -295,10 +303,10 @@ export async function fetchMySubmissions(): Promise<Submission[]> {
         .eq('account_id', account.id)
         .order('created_at', {ascending: false});
 
-    // STEP 3: Stop here if the request failed
+    // Step 3: Stop here if the request failed
     if (error) throw error;
 
-    // STEP 4: Turn each row into something the gallery can display,
+    // Step 4: Turn each row into something the gallery can display,
     //   converting the storage path into a public image link
     return (data ?? []).map((row: any) => ({
         id: row.id,

@@ -196,6 +196,31 @@ future expiry and any CVC; `4000 0025 0000 3155` forces a 3D Secure prompt and
 No real money moves while the keys are test keys. Switch to live keys only when the team
 decides to, and never commit either kind.
 
+## "Give me a challenge" (OpenAI)
+
+The Create tab has a card where you pick a category, optionally type some extra context, and
+tap **Generate challenge**. The idea opens the normal New Challenge form with the name,
+description and category filled in; you still pick the location, dates and entry type.
+
+The app never talks to OpenAI directly. It calls the `generate-challenge` edge function
+(`supabase/functions/generate-challenge/index.ts`), which reads the key from a Supabase secret
+and uses `gpt-4o-mini`. Set it up once on the hosted project:
+
+```bash
+supabase secrets set OPENAI_API_KEY=sk-...
+supabase functions deploy generate-challenge
+```
+
+## Demo challenges
+
+`supabase/scripts/seed-demo-challenges.sql` adds 15 demo challenges around Boston. It's safe to
+rerun: challenges that already exist are skipped. Change `creator_username` at the top if they
+should belong to a different account, then either paste it into the dashboard's SQL editor or run:
+
+```bash
+supabase db query --remote -f supabase/scripts/seed-demo-challenges.sql
+```
+
 ## Get a fresh project
 
 When you're ready, run:

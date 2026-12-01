@@ -9,7 +9,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 // React and Expo functions and components
 import {ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View} from 'react-native';
 import {CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType} from 'expo-camera';
-import {useVideoPlayer, VideoView} from 'expo-video';
+import {useVideoPlayer, VideoView, type VideoPlayer} from 'expo-video';
 import {useFocusEffect} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 // Internal imports
@@ -66,19 +66,18 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
     // Turn the camera off while another screen covers this one
     //   (unmounting the camera also stops any recording in progress)
     const [isFocused, setIsFocused] = useState(true);
-    useFocusEffect(
-        useCallback(() => {
-            setIsFocused(true);
-            return () => {
-                setIsFocused(false);
-                setIsCameraReady(false);
-            };
-        }, [])
-    );
+    const trackFocus = useCallback(function turnCameraOn() {
+        setIsFocused(true);
+        return function turnCameraOff() {
+            setIsFocused(false);
+            setIsCameraReady(false);
+        };
+    }, []);
+    useFocusEffect(trackFocus);
 
     // Videos have sound, so ask for the microphone the first time, even if the camera was allowed earlier
     //   (e.g. from a photo challenge). If the user says no, videos are recorded without sound instead.
-    useEffect(() => {
+    useEffect(function askForMicrophone() {
         if (permission?.granted && micPermission && micPermission.status === 'undetermined') {
             requestMicPermission();
         }
@@ -88,29 +87,39 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
     // KEY HANDLER: START RECORDING
     //   Resolves only when recording stops: the stop button, the 30 s limit, the size limit,
     //   or the camera turning off (e.g. the app goes to the background)
-    const startRecording = async () => {
-        if (!cameraRef.current || !isCameraReady || isRecording) return;
+    async function startRecording() {
+        // Step 1: Only start when the camera is ready and not already recording
+        if (!cameraRef.current || !isCameraReady || isRecording) {
+            return;
+        }
+
+        // Step 2: Reset the timer and remember when we started
         setIsRecording(true);
         setElapsedS(0);
         lastProgressS.current = 0;
         const startedAt = Date.now();
 
         try {
-            // Note where recording starts, without delaying the start
+            // Step 3: Note where recording starts, without delaying the start
             const startLocationPromise = getCurrentLocation();
+
+            // Step 4: Record until something stops it
             const video = await cameraRef.current.recordAsync({
                 maxDuration: MAX_VIDEO_DURATION_S,
                 maxFileSize: MAX_RECORDING_BYTES,
             });
             const elapsedMs = Date.now() - startedAt;
+
+            // Step 5: Get where recording started and where it stopped
             const [startLocation, endLocation] = await Promise.all([startLocationPromise, getCurrentLocation()]);
 
+            // Step 6: Keep the finished video for the preview
             if (video?.uri) {
                 setRecording({
                     uri: video.uri,
                     durationMs: getRecordedDurationMs(lastProgressS.current, elapsedMs),
-                    startLocation,
-                    endLocation,
+                    startLocation: startLocation,
+                    endLocation: endLocation,
                 });
             }
         } catch (err) {
@@ -122,24 +131,50 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
     }
 
     // KEY HANDLER: STOP RECORDING (startRecording then finishes with the saved video)
-    const stopRecording = () => cameraRef.current?.stopRecording();
+    function stopRecording() {
+        cameraRef.current?.stopRecording();
+    }
 
     // SIMPLE HANDLER FUNCTIONS
     // Flipping is hidden while recording, because flipping stops the recording
-    const flipCamera = () => setFacing((current) => (current === 'back' ? 'front' : 'back'));
-    const discardRecording = () => setRecording(null);
+    function flipCamera() {
+        if (facing === 'back') {
+            setFacing('front');
+        } else {
+            setFacing('back');
+        }
+    }
+    function discardRecording() {
+        setRecording(null);
+    }
+    function openGallery() {
+        setIsGalleryOpen(true);
+    }
+    function closeGallery() {
+        setIsGalleryOpen(false);
+    }
+    function handleCameraReady() {
+        setIsCameraReady(true);
+    }
+    // The recorder reports how many seconds it has recorded so far
+    function handleRecordingProgress({duration}: {duration: number}) {
+        lastProgressS.current = duration;
+        setElapsedS(duration);
+    }
 
     // KEY HANDLER: SUBMIT TO THIS CHALLENGE
     // Uploads the video and enters it into the challenge this camera was opened from
-    const handleSubmit = async () => {
-        // STEP 1: Make sure there's a video and we're not already uploading
-        if (!recording || isUploading) return;
+    async function handleSubmit() {
+        // Step 1: Make sure there's a video and we're not already uploading
+        if (!recording || isUploading) {
+            return;
+        }
 
-        // STEP 2: Show the uploading spinner
+        // Step 2: Show the uploading spinner
         setIsUploading(true);
 
         try {
-            // STEP 3: Upload the video and record the submission (see src/lib/photos.ts)
+            // Step 3: Upload the video and record the submission (see src/lib/photos.ts)
             //   Also checks it started and ended inside the challenge's radius
             await uploadSubmission(
                 {mediaType: 'video', uri: recording.uri, durationMs: recording.durationMs, endLocation: recording.endLocation},
@@ -147,11 +182,11 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
                 recording.startLocation,
             );
 
-            // STEP 4: Confirm success and go back to the camera
+            // Step 4: Confirm success and go back to the camera
             Alert.alert('Video submitted!', `Your video was entered into "${challenge.title}".`);
             setRecording(null);
         } catch (err) {
-            // STEP 5: On failure, keep the video on screen so the user can try again
+            // Step 5: On failure, keep the video on screen so the user can try again
             //   Location, length and size problems have messages written for users
             if (err instanceof SubmissionError) {
                 Alert.alert("Can't enter this video", err.message);
@@ -167,14 +202,20 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
 
     // PERMISSION CHECKS
     // No permission value yet: fill while checking, so nothing flashes on screen
-    if (!permission || !micPermission) return <View style={styles.fill}/>
+    if (!permission || !micPermission) {
+        return <View style={styles.fill}/>
+    }
 
     // Camera not allowed: ask for it (and the microphone, so videos have sound)
     if (!permission.granted) {
-        const askForAccess = async () => {
+        async function askForAccess() {
+            // Step 1: Ask for the camera
             const camera = await requestPermission();
-            if (camera.granted && micPermission.status === 'undetermined') await requestMicPermission();
-        };
+            // Step 2: If allowed, ask for the microphone too (only if we've never asked)
+            if (camera.granted && micPermission?.status === 'undetermined') {
+                await requestMicPermission();
+            }
+        }
         return(
             <View style={[styles.fill, styles.center]}>
                 <RoundButton icon="close" label="Close camera" corner="left" onPress={onClose} />
@@ -230,11 +271,8 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
                     mode="video"
                     videoQuality="720p"     // keeps a 30 s video around 30 MB or less
                     mute={!hasSound}
-                    onCameraReady={() => setIsCameraReady(true)}
-                    onRecordingProgress={({duration}) => {
-                        lastProgressS.current = duration;
-                        setElapsedS(duration);
-                    }}
+                    onCameraReady={handleCameraReady}
+                    onRecordingProgress={handleRecordingProgress}
                 />
             )}
 
@@ -261,7 +299,7 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
                 {/* OPEN GALLERY BUTTON (an empty space while recording, so the record button stays centred) */}
                 {isRecording
                     ? <View style={{width: 52, height: 52}} />
-                    : <RoundButton icon="images-outline" label="View gallery" onPress={() => setIsGalleryOpen(true)} />}
+                    : <RoundButton icon="images-outline" label="View gallery" onPress={openGallery} />}
 
                 {/* RECORD / STOP BUTTON */}
                 <Pressable
@@ -279,7 +317,7 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
             </View>
 
             {/* GALLERY POPUP (hidden until the gallery button is pressed) */}
-            <SubmissionsGallery visible={isGalleryOpen} onClose={() => setIsGalleryOpen(false)} />
+            <SubmissionsGallery visible={isGalleryOpen} onClose={closeGallery} />
         </View>
     )
 }
@@ -289,9 +327,13 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
 // Plays the just-recorded video on a loop, filling the screen like the photo preview does.
 // Its own component so the player is created for this video and released when the preview closes.
 function RecordingPreview({uri}: {uri: string}) {
-    const player = useVideoPlayer(uri, (newPlayer) => {
+    // Step 1: Loop the video and start playing as soon as the player is made
+    function setUpPlayer(newPlayer: VideoPlayer) {
         newPlayer.loop = true;
         newPlayer.play();
-    });
+    }
+    const player = useVideoPlayer(uri, setUpPlayer);
+
+    // Step 2: Fill the screen with it
     return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
 }
