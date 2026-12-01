@@ -1,6 +1,6 @@
 // CHALLENGE FILTER MODAL
-// The filter sheet on the Explore tab: start-date range, categories, photo or video, and
-// distance from the user.
+// The filter sheet on the Explore tab: start-date range, categories, photo or video, entry fee,
+// and distance from the user.
 //
 // The filters being edited are kept here in local state rather than applied as the user taps,
 // so nothing changes behind them while they are still choosing. Only Apply (or Reset) sends
@@ -8,18 +8,24 @@
 
 // KEY IMPORTS
 import DateSelector from '@/components/explore/DateSelector';
+import RangeSlider from '@/components/RangeSlider';
 import { challengeFilterStyles } from '@/constants/styles';
 import { theme } from '@/constants/theme';
 import {
     DISTANCE_OPTIONS_MILES,
     NO_FILTERS,
+    PRICE_STEPS_CENTS,
+    describePriceRange,
+    priceRangeFromSlider,
+    priceStepLabel,
+    sliderFromPriceRange,
     type ChallengeFilters,
     type MediaTypeFilter,
 } from '@/lib/challenge-filters';
 import { isValidChallengeDate } from '@/utils/challenge-dates';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ChallengeTagPicker from '@/components/ChallengeTagPicker';
 import type { ChallengeTagId } from '@/constants/types';
@@ -67,6 +73,13 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
         filters.tags ?? []
     );
 
+    // Entry fee: the free-only switch, and where the two slider handles sit (as step numbers, see PRICE_STEPS_CENTS)
+    const startingSlider = sliderFromPriceRange(filters.minPriceCents, filters.maxPriceCents);
+    const [freeOnly, setFreeOnly] = useState(filters.freeOnly);
+    const [priceMinIndex, setPriceMinIndex] = useState(startingSlider.minIndex);
+    const [priceMaxIndex, setPriceMaxIndex] = useState(startingSlider.maxIndex);
+    const priceRange = priceRangeFromSlider(priceMinIndex, priceMaxIndex);   // the handles as prices in cents
+
     // APPLY THE FILTERS
     // Checks the dates make sense, then hands everything back to Explore.
     function apply() {
@@ -89,10 +102,14 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
         // STEP 4: Hand the filters back.
         //   Distance is dropped when the user's location isn't known, since there would be
         //   nothing to measure from and every challenge would be filtered out.
+        //   With "free only" on, the price range is ignored when filtering, but kept here so
+        //   switching it off again puts the handles back where they were.
         onApply({...range,
             mediaType,
             maxDistanceMiles: canFilterByDistance ? maxDistanceMiles : null,
             tags,
+            freeOnly,
+            ...priceRange,
         });
     }
 
@@ -159,6 +176,39 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
                                     />
                                 ))}
                             </View>
+
+                            {/* Entry fee Filter
+                                STEP 1: a switch for free challenges only.
+                                STEP 2: otherwise, a two-handle slider for the lowest and highest price.
+                                        It is greyed out while "free only" is on.
+                                STEP 3: a line underneath says what is chosen in words. */}
+                            <Text style={challengeFilterStyles.fieldLabel}>Entry fee</Text>
+                            <View style={challengeFilterStyles.switchRow}>
+                                <Text style={challengeFilterStyles.switchLabel}>Free challenges only</Text>
+                                <Switch
+                                    value={freeOnly}
+                                    onValueChange={setFreeOnly}
+                                    trackColor={{false: theme.colors.tabBarBorder, true: theme.colors.active}}
+                                    accessibilityLabel="Free challenges only"
+                                />
+                            </View>
+                            <RangeSlider
+                                minIndex={priceMinIndex}
+                                maxIndex={priceMaxIndex}
+                                stepCount={PRICE_STEPS_CENTS.length}
+                                onChange={(min, max) => {setPriceMinIndex(min); setPriceMaxIndex(max);}}
+                                getLabel={priceStepLabel}
+                                minThumbLabel="Lowest price"
+                                maxThumbLabel="Highest price"
+                                disabled={freeOnly}
+                            />
+                            <View style={challengeFilterStyles.sliderEnds}>
+                                <Text style={challengeFilterStyles.hint}>{priceStepLabel(0)}</Text>
+                                <Text style={challengeFilterStyles.hint}>{priceStepLabel(PRICE_STEPS_CENTS.length - 1)}</Text>
+                            </View>
+                            <Text style={challengeFilterStyles.priceSummary} accessibilityLiveRegion="polite">
+                                {describePriceRange(priceRange.minPriceCents, priceRange.maxPriceCents, freeOnly)}
+                            </Text>
 
                             <Text style={challengeFilterStyles.fieldLabel}>Distance from Me</Text>
                             <View style={challengeFilterStyles.chipRow}>

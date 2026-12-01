@@ -106,6 +106,11 @@ export const challengeFilterStyles = StyleSheet.create({
     chipText: {fontSize: 15, fontWeight: '600', color: colors.text},
     chipTextSelected: {color: colors.whiteText},
 
+    switchRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44},
+    switchLabel: {flex: 1, fontSize: 15, color: colors.text},
+    sliderEnds: {flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8},
+    priceSummary: {fontSize: 15, fontWeight: '600', color: colors.text},
+
     error: {fontSize: 14, color: colors.danger},
     actions: {flexDirection: 'row', gap: 12, marginTop: 12},
     reset: {flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.tabBarBorder},
@@ -758,4 +763,14 @@ export const expandableTextStyles = StyleSheet.create({
     measure: {position: 'absolute', left: 0, right: 0, top: 0, opacity: 0},   // hidden copy, only used to count lines
     toggle: {alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center'},
     toggleText: {fontSize: 15, fontWeight: '600', color: colors.secondary},
+});
+
+export const rangeSliderStyles = StyleSheet.create({
+    container: {height: 44, justifyContent: 'center'},
+    // left and right of 22 is half the 44 touch size used in RangeSlider.tsx, so the handles never hang off the ends
+    track: {position: 'absolute', top: 19, left: 22, right: 22, height: 6, borderRadius: 3, backgroundColor: colors.tabBarBorder},
+    range: {position: 'absolute', top: 19, height: 6, borderRadius: 3, backgroundColor: colors.active},
+    thumbHit: {position: 'absolute', top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+    thumb: {width: 26, height: 26, borderRadius: 13, backgroundColor: colors.background, borderWidth: 3, borderColor: colors.active, shadowColor: colors.shadow, shadowOffset: {width: 0, height: 1}, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2},
+    disabled: {opacity: 0.4},
 });

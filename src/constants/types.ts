@@ -170,3 +170,15 @@ export type PhotoLightboxProps = {
     visible: boolean;     // true while it's open
     onClose: () => void;  // called when the X (or the Android back button) is pressed
 };
+
+// Range Slider Types
+export type RangeSliderProps = {
+    minIndex: number;                                         // the low handle's step number
+    maxIndex: number;                                         // the high handle's step number
+    stepCount: number;                                        // how many steps there are in total
+    onChange: (minIndex: number, maxIndex: number) => void;
+    getLabel: (index: number) => string;                      // the text for a step, read out by screen readers
+    minThumbLabel: string;                                    // screen-reader name of the low handle
+    maxThumbLabel: string;                                    // screen-reader name of the high handle
+    disabled?: boolean;
+};
