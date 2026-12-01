@@ -2,8 +2,6 @@
 // Challenge dates are calendar days (YYYY-MM-DD), so a challenge stays open through that entire local day.
 // No imports, so the tests can load this file directly.
 
-import { theme } from "@/constants/theme";
-
 // TODAY AS A CHALLENGE DATE
 // end_at is a date, so challenges remain active through that entire local day.
 // Turns a Date into YYYY-MM-DD using the phone's local calendar day.
@@ -62,7 +60,7 @@ export type ChallengePhase = 'upcoming' | 'entry' | 'voting' | 'closed';
 // How long voting lasts unless the creator picks otherwise (the database uses the same default)
 export const DEFAULT_VOTING_DAYS = 3;
 
-type ChallengeSchedule = {start_at: string; end_at: string; voting_end_at: string};
+export type ChallengeSchedule = {start_at: string; end_at: string; voting_end_at: string};
 
 // WHICH PHASE IS A CHALLENGE IN?
 export function getChallengePhase({start_at, end_at, voting_end_at}: ChallengeSchedule, today = getChallengeDate()): ChallengePhase {
@@ -130,19 +128,3 @@ export const CHALLENGE_PHASE_LABELS: Record<ChallengePhase, string> = {
     voting: 'Voting',
     closed: 'Closed',
 };
-
-export const CHALLENGE_PHASE_STYLES: Record<ChallengePhase, string> = {
-    upcoming: theme.challengePhases.upcoming,
-    entry: theme.challengePhases.entry,
-    voting: theme.challengePhases.voting,
-    closed: theme.challengePhases.closed,
-}
-
-export function getChallengePhaseDisplay(challenge: ChallengeSchedule, today = getChallengeDate()) {
-    const phase = getChallengePhase(challenge, today);
-    return {
-        phase,
-        label: CHALLENGE_PHASE_LABELS[phase],
-        color: CHALLENGE_PHASE_STYLES[phase],
-    };
-}

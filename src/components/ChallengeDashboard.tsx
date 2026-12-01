@@ -13,7 +13,8 @@ import {fetchCreatedChallenges} from '@/lib/challenges';
 import type {ChallengeLocation} from '@/constants/types';
 import {theme} from '@/constants/theme';
 import {challengeListStyles as listStyles} from '@/constants/styles';
-import {describeChallengePhase, getChallengeDate, getChallengePhaseDisplay} from '@/utils/challenge-dates';
+import {describeChallengePhase, getChallengeDate} from '@/utils/challenge-dates';
+import {getChallengePhaseDisplay} from '@/utils/challenge-phase-display';
 import ChallengeIdeaGenerator from '@/components/ChallengeIdeaGenerator';
 
 
