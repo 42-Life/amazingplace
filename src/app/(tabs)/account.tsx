@@ -26,6 +26,9 @@ export default function AccountScreen() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const unread = useUnreadCount();
     const [isGalleryOpen, setIsGalleryOpen] = useState(false);   // true while the "My Photos" popup is showing
+    const [activeProfileField, setActiveProfileField] = useState<
+        'username' | 'email' | 'password' | null
+    >(null);
 
     // Load the signed-in user's account once, when the screen opens, and fill in the fields
     useEffect(() => {
@@ -77,14 +80,14 @@ export default function AccountScreen() {
                                 />
                                 <LinkRow
                                     icon="images-outline"
-                                    title="My photos"
+                                    title="My Photos"
                                     subtitle="Everything you've submitted"
                                     onPress={() => setIsGalleryOpen(true)}
                                 />
                                 <LinkRow
                                     icon="flag-outline"
-                                    title="My challenges"
-                                    subtitle="Create and manage your own"
+                                    title="My Challenges"
+                                    subtitle="Create and manage your challenges"
                                     onPress={() => router.navigate('/challenges')}
                                 />
                             </View>
@@ -94,46 +97,78 @@ export default function AccountScreen() {
                             <PermissionsSection />
 
                             {/* 5. PROFILE SETTINGS */}
+
+                            {/* 5. PROFILE SETTINGS */}
                             <Text style={accountStyles.sectionTitle}>Profile</Text>
-                            <FieldSection
-                                label="Username"
-                                value={username}
-                                onChange={setUsername}
-                                maxLength={20}
-                                buttonText="Save username"
-                                onSave={async () => {
-                                    await updateUsername(account.id, username);
-                                    // Keep the header at the top in step with the new name
-                                    setAccount({...account, username: username.trim()});
-                                }}
-                            />
-                            <FieldSection
-                                label="Email"
-                                value={email}
-                                onChange={setEmail}
-                                keyboardType="email-address"
-                                buttonText="Save email"
-                                message="Email updated. If you get a confirmation email, click its link to finish."
-                                onSave={() => updateEmail(email)}
-                            />
-                            <FieldSection
-                                label="New password"
-                                value={password}
-                                onChange={setPassword}
-                                secure
-                                placeholder="At least 6 characters"
-                                buttonText="Save password"
-                                onSave={async () => {
-                                    await updatePassword(password);
-                                    setPassword('');
-                                    return 'Password updated.';
-                                }}
-                            />
+
+                            <View style={accountStyles.card}>
+                                <FieldSection
+                                    isFirst
+                                    icon="person-outline"
+                                    label="Username"
+                                    subtitle={account.username}
+                                    value={username}
+                                    onChange={setUsername}
+                                    maxLength={20}
+                                    buttonText="Edit"
+                                    expanded={activeProfileField === 'username'}
+                                    onToggle={() => setActiveProfileField(
+                                        activeProfileField === 'username' ? null : 'username'
+                                    )}
+                                    onCancel={() => setActiveProfileField(null)}
+                                    onSave={async () => {
+                                        await updateUsername(account.id, username);
+
+                                        // Keep the header and menu subtitle in sync.
+                                        setAccount({...account, username: username.trim()});
+                                    }}
+                                />
+
+                                <FieldSection
+                                    icon="mail-outline"
+                                    label="Email"
+                                    subtitle={account.email}
+                                    value={email}
+                                    onChange={setEmail}
+                                    keyboardType="email-address"
+                                    buttonText="Edit"
+                                    expanded={activeProfileField === 'email'}
+                                    onToggle={() => setActiveProfileField(
+                                        activeProfileField === 'email' ? null : 'email'
+                                    )}
+                                    onCancel={() => setActiveProfileField(null)}
+                                    message="Email updated. If you get a confirmation email, click its link to finish."
+                                    onSave={() => updateEmail(email)}
+                                />
+
+                                <FieldSection
+                                    icon="lock-closed-outline"
+                                    label="Password"
+                                    subtitle="Change your account password"
+                                    value={password}
+                                    onChange={setPassword}
+                                    secure
+                                    placeholder="At least 6 characters"
+                                    buttonText="Change"
+                                    expanded={activeProfileField === 'password'}
+                                    onToggle={() => setActiveProfileField(
+                                        activeProfileField === 'password' ? null : 'password'
+                                    )}
+                                    onCancel={() => setActiveProfileField(null)}
+                                    onSave={async () => {
+                                        await updatePassword(password);
+                                        setPassword('');
+                                        return 'Password updated.';
+                                    }}
+                                />
+                            </View>
+
+
                         </>
                     ) : !loadError && <ActivityIndicator color={theme.colors.active} />}
 
-                    <Pressable style={styles.secondaryButton} onPress={() => signOut().catch((e) => console.error('Sign-out failed:', e))}>
-                        <Text style={styles.secondaryButtonText}>Sign out</Text>
+                    <Pressable style={styles.signOutButton} onPress={() => signOut().catch((e) => console.error('Sign-out failed:', e))}>
+                        <Text style={styles.signOutButtonText}>Sign out</Text>
                     </Pressable>
 
                 </ScrollView>

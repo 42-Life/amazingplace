@@ -1,69 +1,167 @@
-// FIELD SECTION
-// One labelled input with its own Save button and message line.
-// Moved out of account.tsx unchanged so the account screen stays readable.
 
-// KEY IMPORTS
-import {useState} from 'react';
-import {ActivityIndicator, Pressable, Text} from 'react-native';
+import {useState, type ComponentProps} from 'react';
+import {ActivityIndicator, Pressable, Text, View} from 'react-native';
+import {Ionicons} from '@expo/vector-icons';
 import TextInput from '@/components/KeyboardTextInput';
 import {theme} from '@/constants/theme';
-import {authStyles as styles} from '@/constants/styles';
+import {accountStyles as styles, authStyles} from '@/constants/styles';
 
-export default function FieldSection({label, value, onChange, onSave, buttonText, secure, keyboardType, maxLength, placeholder, message}: {
+export default function FieldSection({
+                                         icon,
+                                         label,
+                                         subtitle,
+                                         value,
+                                         onChange,
+                                         onSave,
+                                         buttonText,
+                                         secure,
+                                         keyboardType,
+                                         maxLength,
+                                         placeholder,
+                                         message,
+                                         expanded,
+                                         onToggle,
+                                         onCancel,
+                                         isFirst,
+                                     }: {
+    icon: ComponentProps<typeof Ionicons>['name']
     label: string
+    subtitle: string
     value: string
     onChange: (text: string) => void
-    onSave: () => Promise<string | void>      // returns a success message, or throws
+    onSave: () => Promise<string | void>
     buttonText: string
     secure?: boolean
     keyboardType?: 'email-address'
     maxLength?: number
     placeholder?: string
     message?: string
+    expanded: boolean
+    onToggle: () => void
+    onCancel: () => void
+    isFirst?: boolean
 }) {
-    // Each field tracks its own progress and messages, so saving the username can't
-    // put a spinner on the password field or show its error there.
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
 
+    // Save this particular profile setting.
     async function save() {
-        // STEP 1: Show the spinner and clear messages from any previous attempt
         setBusy(true);
         setError(null);
         setNotice(null);
 
         try {
-            // STEP 2: Run the save, and report whatever it wants to say.
             const result = await onSave();
             setNotice(result || message || 'Saved.');
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'Something went wrong.');
+            setError(
+                e instanceof Error ? e.message : 'Something went wrong.'
+            );
         } finally {
-            // Runs either way, so the button can never stay stuck spinning
             setBusy(false);
         }
     }
 
+    // Reset feedback when the editor is closed.
+    function cancel() {
+        setError(null);
+        setNotice(null);
+        onCancel();
+    }
+
     return (
-        <>
-            <Text style={styles.label}>{label}</Text>
-            <TextInput
-                style={styles.input}
-                value={value}
-                onChangeText={onChange}
-                secureTextEntry={secure}
-                autoCapitalize="none"
-                keyboardType={keyboardType}
-                maxLength={maxLength}
-                placeholder={placeholder}
-                placeholderTextColor={theme.colors.inactive}
-            />
-            {error && <Text style={styles.error}>{error}</Text>}
-            {notice && <Text style={styles.notice}>{notice}</Text>}
-            <Pressable style={styles.button} onPress={save} disabled={busy}>
-                {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{buttonText}</Text>}
-            </Pressable>
-        </>
+        <View>
+            {/* MENU ROW */}
+            <View
+                style={[
+                    styles.row,
+                    !isFirst && styles.rowDivider,
+                ]}
+            >
+                <Ionicons
+                    name={icon}
+                    size={22}
+                    color={theme.colors.text}
+                />
+
+                <View style={styles.rowBody}>
+                    <Text style={styles.rowTitle}>{label}</Text>
+                    <Text
+                        style={styles.rowSubtitle}
+                        numberOfLines={1}
+                    >
+                        {subtitle}
+                    </Text>
+                </View>
+
+                <Pressable
+                    style={styles.rowAction}
+                    onPress={onToggle}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${buttonText} ${label}`}
+                    accessibilityState={{expanded}}
+                >
+                    <Text style={styles.rowActionText}>
+                        {expanded ? 'Close' : buttonText}
+                    </Text>
+                </Pressable>
+            </View>
+
+            {/* INLINE EDITOR */}
+            {expanded && (
+                <View style={styles.profileEditor}>
+                    <TextInput
+                        style={authStyles.input}
+                        value={value}
+                        onChangeText={onChange}
+                        secureTextEntry={secure}
+                        autoCapitalize="none"
+                        keyboardType={keyboardType}
+                        maxLength={maxLength}
+                        placeholder={placeholder}
+                        placeholderTextColor={theme.colors.inactive}
+                        autoFocus
+                    />
+
+                    {error && (
+                        <Text style={authStyles.error}>{error}</Text>
+                    )}
+
+                    {notice && (
+                        <Text style={authStyles.notice}>{notice}</Text>
+                    )}
+
+                    <View style={styles.profileEditorActions}>
+                        <Pressable
+                            style={styles.rowAction}
+                            onPress={cancel}
+                            disabled={busy}
+                        >
+                            <Text style={styles.rowActionText}>
+                                Cancel
+                            </Text>
+                        </Pressable>
+
+                        <Pressable
+                            style={styles.rowAction}
+                            onPress={save}
+                            disabled={busy}
+                        >
+                            {busy ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={theme.colors.active}
+                                />
+                            ) : (
+                                <Text style={styles.rowActionText}>
+                                    Save
+                                </Text>
+                            )}
+                        </Pressable>
+                    </View>
+                </View>
+            )}
+        </View>
     );
 }

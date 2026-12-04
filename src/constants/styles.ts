@@ -600,7 +600,7 @@ export const authStyles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: colors.active,
     },
-    buttonText: {color: '#FFFFFF', fontWeight: '600', fontSize: 16},
+    buttonText: {color: colors.whiteText, fontWeight: '600', fontSize: 16},
     switchText: {color: colors.active, fontWeight: '600', textAlign: 'center', marginTop: 16},
     accountName: {fontSize: 24, fontWeight: '700', color: colors.text},
     accountEmail: {fontSize: 15, color: colors.inactive},
@@ -613,6 +613,20 @@ export const authStyles = StyleSheet.create({
         borderColor: colors.tabBarBorder,
     },
     secondaryButtonText: {color: colors.text, fontWeight: '600', fontSize: 16},
+    signOutButton: {
+        marginTop: 24,
+        paddingVertical: 14,
+        paddingHorizontal: 32,
+        alignItems: 'center',
+        backgroundColor: colors.surfaceMuted,
+
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.tabBarBorder,
+    },
+    signOutButtonText: {
+        color: colors.text,
+        fontWeight: '600', fontSize: 16},
 })
 
 
@@ -798,9 +812,76 @@ export const accountStyles = StyleSheet.create({
     rowBody: {flex: 1, gap: 2},
     rowTitle: {fontSize: 16, fontWeight: '600', color: colors.text},
     rowSubtitle: {fontSize: 13, color: colors.inactive},
-    rowAction: {minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.tabBarBorder},
-    rowActionText: {fontSize: 14, fontWeight: '600', color: colors.active},
+    rowAction: {
+        minHeight: 36, paddingHorizontal: 14, justifyContent: 'center',
+        borderRadius: 18, borderWidth: 0,
+        backgroundColor: colors.active,
+    },
+    rowActionText: {
+        fontSize: 14, fontWeight: '600',
+        color: colors.buttonIconColor,
+    },
     hint: {fontSize: 13, color: colors.inactive, marginTop: 6},
+
+    // Profile settings
+    profileField: {
+        padding: 14,
+        gap: 8,
+    },
+    profileFieldDivider: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.tabBarBorder,
+    },
+    profileLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.inactive,
+    },
+    profileInput: {
+        borderWidth: 1,
+        borderColor: colors.tabBarBorder,
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 11,
+        fontSize: 15,
+        color: colors.text,
+    },
+    profileSaveButton: {
+        alignSelf: 'flex-end',
+        minHeight: 36,
+        minWidth: 100,
+        paddingHorizontal: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRadius: 18,
+        borderWidth: 1,
+        borderColor: colors.tabBarBorder,
+    },
+    profileSaveButtonText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: colors.active,
+    },
+    profileError: {
+        fontSize: 13,
+        color: '#B91C1C',
+    },
+    profileNotice: {
+        fontSize: 13,
+        color: colors.active,
+    },
+    // Inline profile editor
+    profileEditor: {
+        paddingLeft: 48,
+        paddingRight: 14,
+        paddingBottom: 14,
+        gap: 8,
+    },
+    profileEditorActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 8,
+    },
 
     // Stats
     statsRow: {flexDirection: 'row'},
