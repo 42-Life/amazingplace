@@ -774,3 +774,63 @@ export const rangeSliderStyles = StyleSheet.create({
     thumb: {width: 26, height: 26, borderRadius: 13, backgroundColor: colors.background, borderWidth: 3, borderColor: colors.active, shadowColor: colors.shadow, shadowOffset: {width: 0, height: 1}, shadowOpacity: 0.2, shadowRadius: 2, elevation: 2},
     disabled: {opacity: 0.4},
 });
+
+export const accountStyles = StyleSheet.create({
+    // Red dot on the Account tab icon
+    tabDot: {
+        position: 'absolute', top: -2, right: -5,
+        width: 11, height: 11, borderRadius: 6,
+        backgroundColor: colors.danger,
+        borderWidth: 2, borderColor: colors.background,
+    },
+
+    // Top of the account screen
+    profileHeader: {flexDirection: 'row', alignItems: 'center', gap: 14},
+    avatar: {width: 56, height: 56, borderRadius: 28, backgroundColor: colors.active, alignItems: 'center', justifyContent: 'center'},
+    avatarText: {fontSize: 24, fontWeight: '700', color: colors.whiteText},
+    profileText: {flex: 1, gap: 2},
+
+    // Section headings, cards and rows
+    sectionTitle: {fontSize: 13, fontWeight: '700', color: colors.inactive, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 24},
+    card: {borderWidth: 1, borderColor: colors.tabBarBorder, borderRadius: 12, overflow: 'hidden'},
+    row: {minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12},
+    rowDivider: {borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.tabBarBorder},
+    rowBody: {flex: 1, gap: 2},
+    rowTitle: {fontSize: 16, fontWeight: '600', color: colors.text},
+    rowSubtitle: {fontSize: 13, color: colors.inactive},
+    rowAction: {minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.tabBarBorder},
+    rowActionText: {fontSize: 14, fontWeight: '600', color: colors.active},
+    hint: {fontSize: 13, color: colors.inactive, marginTop: 6},
+
+    // Stats
+    statsRow: {flexDirection: 'row'},
+    statCell: {flex: 1, alignItems: 'center', paddingVertical: 16, gap: 2},
+    statCellDivider: {borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.tabBarBorder},
+    statValue: {fontSize: 28, fontWeight: '700', color: colors.text},
+    statLabel: {fontSize: 13, color: colors.inactive},
+
+    // Unread count pill on the Notifications row
+    badge: {minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.danger},
+    badgeText: {fontSize: 12, fontWeight: '700', color: colors.whiteText},
+
+    // Notifications screen
+    inboxHeader: {flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.tabBarBorder},
+    inboxBack: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+    inboxTitle: {flex: 1, fontSize: 22, fontWeight: '700', color: colors.text},
+    inboxMarkAll: {minHeight: 44, paddingHorizontal: 8, justifyContent: 'center'},
+    inboxMarkAllDisabled: {opacity: 0.4},
+    inboxMarkAllText: {fontSize: 15, fontWeight: '600', color: colors.active},
+    inboxList: {flexGrow: 1},
+    inboxItem: {flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingVertical: 14},
+    inboxItemUnread: {backgroundColor: colors.surfaceMuted},
+    inboxIcon: {width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tabBarBorder},
+    inboxItemBody: {flex: 1, gap: 3},
+    inboxItemTitle: {fontSize: 16, fontWeight: '600', color: colors.text},
+    inboxItemTitleUnread: {fontWeight: '700'},
+    inboxItemText: {fontSize: 14, lineHeight: 20, color: colors.text},
+    inboxItemDate: {fontSize: 12, color: colors.inactive},
+    unreadDot: {width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger, marginTop: 6},
+    inboxSeparator: {height: StyleSheet.hairlineWidth, backgroundColor: colors.tabBarBorder},
+    inboxEmpty: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10},
+    inboxEmptyText: {fontSize: 15, color: colors.inactive, textAlign: 'center'},
+});

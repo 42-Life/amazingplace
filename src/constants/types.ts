@@ -182,3 +182,19 @@ export type RangeSliderProps = {
     maxThumbLabel: string;                                    // screen-reader name of the high handle
     disabled?: boolean;
 };
+
+// Account types
+export type AppNotification = {
+    id: string
+    type: string                 // 'challenge_won', etc.
+    title: string
+    body: string
+    challengeId: string | null
+    createdAt: string
+    readAt: string | null        // null = unread
+}
+
+export type AccountStats = {
+    challengesEntered: number
+    challengesWon: number
+}
