@@ -45,7 +45,11 @@ const PERMISSIONS: PermissionConfig[] = [
     },
 ];
 
-export default function PermissionsSection() {
+type Props = {
+    hideHint?: boolean;     // the onboarding tutorial leaves out the "how to turn it off" note
+};
+
+export default function PermissionsSection({hideHint}: Props) {
     const [states, setStates] = useState<Record<string, PermissionState>>({});
 
     // Read every permission's current answer
@@ -118,7 +122,7 @@ export default function PermissionsSection() {
                     );
                 })}
             </View>
-            <Text style={accountStyles.hint}>To turn a permission off, use Manage. iPhone only allows that in Settings.</Text>
+            {!hideHint && <Text style={accountStyles.hint}>To turn a permission off, use Manage. iPhone only allows that in Settings.</Text>}
         </View>
     );
 }

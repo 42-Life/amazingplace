@@ -3,6 +3,7 @@ create table public.accounts (
     auth_user_id uuid not null,
     username text not null,
     created_at timestamptz not null default now(),
+    onboarded_at timestamptz,   -- when they finished or skipped the first-time tutorial (null = not yet)
 
     constraint accounts_pkey primary key (id),
     constraint accounts_auth_user_id_key unique (auth_user_id),

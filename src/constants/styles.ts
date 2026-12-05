@@ -915,3 +915,32 @@ export const accountStyles = StyleSheet.create({
     inboxEmpty: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10},
     inboxEmptyText: {fontSize: 15, color: colors.inactive, textAlign: 'center'},
 });
+
+// ONBOARDING
+// The first-time tutorial cards (src/components/onboarding/OnboardingCarousel.tsx)
+export const onboardingStyles = StyleSheet.create({
+    safe: {flex: 1, backgroundColor: colors.background},
+
+    // Skip, top right
+    header: {flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12},
+    skip: {minHeight: 44, paddingHorizontal: 12, justifyContent: 'center'},
+    skipText: {fontSize: 16, fontWeight: '600', color: colors.inactive},
+    hidden: {opacity: 0},
+
+    // One card
+    pager: {flex: 1},
+    slide: {flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 24, gap: 16},
+    iconCircle: {width: 120, height: 120, borderRadius: 60, alignItems: 'center', justifyContent: 'center', marginBottom: 8},
+    title: {fontSize: 26, fontWeight: '700', color: colors.text, textAlign: 'center'},
+    body: {fontSize: 16, lineHeight: 23, color: colors.inactive, textAlign: 'center'},
+    permissions: {alignSelf: 'stretch', marginTop: 8},
+
+    // Dots and the main button
+    footer: {paddingHorizontal: 20, paddingBottom: 16, gap: 20},
+    dots: {flexDirection: 'row', justifyContent: 'center', gap: 8},
+    dot: {width: 8, height: 8, borderRadius: 4, backgroundColor: colors.tabBarBorder},
+    dotActive: {width: 24, backgroundColor: colors.active},
+    button: {paddingVertical: 16, borderRadius: 12, alignItems: 'center', backgroundColor: colors.active},
+    buttonPressed: {backgroundColor: colors.activePressed},
+    buttonText: {color: colors.whiteText, fontWeight: '700', fontSize: 17},
+});

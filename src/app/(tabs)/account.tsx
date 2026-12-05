@@ -90,6 +90,12 @@ export default function AccountScreen() {
                                     subtitle="Create and manage your challenges"
                                     onPress={() => router.navigate('/challenges')}
                                 />
+                                <LinkRow
+                                    icon="help-circle-outline"
+                                    title="How Amazing Place works"
+                                    subtitle="Replay the tutorial"
+                                    onPress={() => router.push('/how-it-works')}
+                                />
                             </View>
 
                             {/* 4. PERMISSIONS */}
