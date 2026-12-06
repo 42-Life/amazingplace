@@ -81,6 +81,11 @@ as $$
       and status = 'paid'
 $$;
 
+-- Revoked from public and anon first: a new function is executable by PUBLIC unless you say
+-- otherwise, and that matters here because security definer lets this read challenge_entries,
+-- which no ordinary role may select from. The pot also gives away how many people paid to
+-- enter, and nothing before sign-in needs to know that.
+revoke all on function public.challenge_pot_cents(text) from public, anon;
 grant execute on function public.challenge_pot_cents(text) to authenticated, service_role;
 
 

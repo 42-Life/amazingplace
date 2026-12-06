@@ -96,7 +96,13 @@ grant select on public.challenge_winners to authenticated;
 -- used for this because free challenges never get a row there.
 -- money_won_cents comes from the winnings ledger, not from the live pots, so it matches
 -- what each row on the Winnings screen says to the cent.
-create or replace function public.my_account_stats()
+--
+-- Dropped before creating, because "create or replace" cannot change the set of OUT columns
+-- an existing function returns (SQLSTATE 42P13). Adding money_won_cents to the two counts
+-- this used to return is exactly that change.
+drop function if exists public.my_account_stats();
+
+create function public.my_account_stats()
 returns table (challenges_entered integer, challenges_won integer, money_won_cents integer)
 language sql stable security definer set search_path = public
 as $$

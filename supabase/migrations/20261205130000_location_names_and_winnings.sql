@@ -342,7 +342,15 @@ grant execute on function public.my_winnings() to authenticated;
 -- 7. ACCOUNT STATS, NOW WITH MONEY
 -- money_won_cents comes from the ledger, not from the live pots, so it matches what each
 -- Winnings row says to the cent.
-create or replace function public.my_account_stats()
+--
+-- Dropped first, not replaced: this function already exists returning two columns, and
+-- "create or replace" cannot add a third. Postgres refuses with
+--   cannot change return type of existing function (SQLSTATE 42P13)
+-- because the row type defined by its OUT parameters would change. The grants below are
+-- reissued after the drop, since dropping a function takes its privileges with it.
+drop function if exists public.my_account_stats();
+
+create function public.my_account_stats()
 returns table (challenges_entered integer, challenges_won integer, money_won_cents integer)
 language sql
 stable
