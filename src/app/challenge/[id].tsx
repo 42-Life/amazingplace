@@ -136,6 +136,14 @@ export default function ChallengeScreen() {
                         votingClosedMessage={getVotingClosedMessage(challenge)}
                         header={(submissionCount, voteCount) => <View style={styles.details}>
                             <Text style={styles.title}>{challenge.title}</Text>
+                            {/* What the creator calls this spot. Absent on challenges made before
+                                nicknames existed, and on any where the creator skipped the field. */}
+                            {challenge.location_name && (
+                                <View style={styles.spotRow}>
+                                    <Ionicons name="location" size={16} color={colors.active} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                                    <Text style={styles.spotName}>{challenge.location_name}</Text>
+                                </View>
+                            )}
                             <ChallengeTagPills tags={challenge.tags} />
                             <View style={styles.tagRow}>
                                 <Text style={styles.submissionTag}>{isVideoChallenge ? 'Video challenge' : 'Photo challenge'}</Text>

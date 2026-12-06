@@ -8,12 +8,13 @@ import { fetchMyAccount } from '@/lib/accounts';
 import { deleteChallengePreview, uploadChallengePreview } from '@/lib/challenge-previews';
 import { getChallengeDate, isValidChallengeDate } from '@/utils/challenge-dates';
 import { normalizeChallengeTags } from '@/utils/challenge-tags';
+import { normalizeLocationName } from '@/utils/location-name';
 import {type ChallengeTagId} from '@/constants/types';
 import { MAX_PRICE_CENTS, MIN_PRICE_CENTS, formatPrice, isValidPriceCents } from '@/utils/price';
 
 
 // The columns every challenge query asks for, so none of them can forget one (e.g. media_type)
-export const CHALLENGE_FIELDS = 'id, title, description, latitude, longitude, start_at, end_at, voting_end_at, radius_m, media_type, price_cents, tags, preview_path';
+export const CHALLENGE_FIELDS = 'id, title, description, latitude, longitude, start_at, end_at, voting_end_at, radius_m, media_type, price_cents, tags, preview_path, location_name';
 
 
 // FETCH CHALLENGES
@@ -65,6 +66,7 @@ export async function fetchChallenges(): Promise<ChallengeLocation[]> {
             price_cents: Number(challenge.price_cents ?? 0),
             tags: normalizeChallengeTags(challenge.tags),
             preview_path: challenge.preview_path ?? null,
+            location_name: challenge.location_name ?? null,
         }]
     })
 
@@ -166,7 +168,7 @@ export async function fetchCreatedChallengeById(id: string): Promise<ChallengeLo
 }
 
 export type ChallengeEdits = Partial<Pick<ChallengeLocation,
-    'title' | 'description' | 'start_at' | 'end_at' | 'voting_end_at' | 'latitude' | 'longitude' | 'tags'>>;
+    'title' | 'description' | 'start_at' | 'end_at' | 'voting_end_at' | 'latitude' | 'longitude' | 'tags' | 'location_name'>>;
 
 // Validate against the latest saved challenge, rather than a potentially stale form.
 export function validateChallengeEdits(current: ChallengeLocation, edits: ChallengeEdits, today = getChallengeDate()): ChallengeEdits {
@@ -187,6 +189,13 @@ export function validateChallengeEdits(current: ChallengeLocation, edits: Challe
         const description = edits.description.trim();
         if (!description || description.length > 500) throw new Error('Description must be 1 to 500 characters.');
         changes.description = description;
+    }
+    // The nickname is only a label, so it stays editable after the challenge has begun,
+    // unlike the coordinates it describes. Clearing the field sets it back to null.
+    if (edits.location_name !== undefined) {
+        const nickname = normalizeLocationName(edits.location_name);
+        if ('error' in nickname) throw new Error(nickname.error);
+        if (nickname.name !== (current.location_name ?? null)) changes.location_name = nickname.name;
     }
     if (edits.end_at !== undefined && edits.end_at !== current.end_at) {
         if (current.end_at < today) throw new Error('The entry end date cannot change after entries have closed.');
@@ -338,6 +347,11 @@ export async function createChallenge(challenge: NewChallenge, previewUri?: stri
         throw new Error('Choose between 1 and 3 valid categories.');
     }
 
+    // STEP 2g: The location nickname is optional, so a blank one becomes null rather than ''
+    const nickname = normalizeLocationName(challenge.location_name);
+    if ('error' in nickname) throw new Error(nickname.error);
+    const location_name = nickname.name;
+
     // STEP 3: Make sure the user is signed in
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
@@ -352,7 +366,7 @@ export async function createChallenge(challenge: NewChallenge, previewUri?: stri
     // STEP 6: Insert the challenge and ask the database to send the saved row back
     const {data, error} = await supabase
         .from('challenges')
-        .insert({id, title, description, latitude, longitude, radius_m, start_at, end_at, voting_end_at, media_type, price_cents, tags, preview_path, creator_account_id: account.id})
+        .insert({id, title, description, latitude, longitude, radius_m, start_at, end_at, voting_end_at, media_type, price_cents, tags, preview_path, location_name, creator_account_id: account.id})
         .select(CHALLENGE_FIELDS)
         .single();
 

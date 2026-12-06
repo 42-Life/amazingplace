@@ -18,6 +18,7 @@ import DateSelector from '@/components/explore/DateSelector';
 import ChallengeAreaMap from '@/components/ChallengeAreaMap';
 import {deleteChallenge, updateChallenge} from '@/lib/challenges';
 import {DEFAULT_VOTING_DAYS, addDays, formatChallengeDate, getChallengeDate, getVotingStartDate} from '@/utils/challenge-dates';
+import {MAX_LOCATION_NAME_LENGTH} from '@/utils/location-name';
 import type {ChallengeLocation, ChallengeTagId} from '@/constants/types';
 import {createChallengeStyles as formStyles} from '@/constants/styles';
 import {theme} from '@/constants/theme';
@@ -33,6 +34,7 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
     const [votingEndAt, setVotingEndAt] = useState(challenge.voting_end_at);
     const [latitude, setLatitude] = useState(String(challenge.latitude));
     const [longitude, setLongitude] = useState(String(challenge.longitude));
+    const [locationName, setLocationName] = useState(challenge.location_name ?? '');
     const [busy, setBusy] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -92,8 +94,10 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
             // STEP 3: Send only the fields that were actually editable.
             //   The `...(condition ? {field} : {})` spreads nothing when the condition is false,
             //   so a locked field is left out of the request rather than sent back unchanged.
+            //   location_name is always sent: it's a label, not part of the challenge's terms,
+            //   so it stays editable even once the coordinates it describes are locked.
             await updateChallenge(challenge.id, {
-                title, description, tags,
+                title, description, tags, location_name: locationName,
                 ...(canChangeEnd ? {end_at: endAt} : {}),
                 ...(canChangeVotingEnd ? {voting_end_at: votingEndAt} : {}),
                 ...(canChangeStartAndLocation ? {start_at: startAt, ...coordinate} : {}),
@@ -181,7 +185,19 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
                         </>}
 
                         <Text style={formStyles.label}>Location</Text>
-                        {!canChangeStartAndLocation && <Text style={formStyles.hint}>The challenge has begun. Its start date and location are locked.</Text>}
+                        <Text style={formStyles.label}>Name of this spot</Text>
+                        <TextInput
+                            accessibilityLabel="Name of this spot"
+                            value={locationName}
+                            onChangeText={setLocationName}
+                            placeholder="e.g. The BU Beach"
+                            placeholderTextColor={theme.colors.inactive}
+                            maxLength={MAX_LOCATION_NAME_LENGTH}
+                            style={formStyles.input}
+                        />
+                        <Text style={formStyles.hint}>Optional. Shown instead of the coordinates. Clear it to go back to showing them.</Text>
+
+                        {!canChangeStartAndLocation && <Text style={formStyles.hint}>The challenge has begun. Its start date and coordinates are locked, but the name above can still change.</Text>}
                         {canChangeStartAndLocation && <>
                             <Text style={formStyles.hint}>Update the coordinates to change the challenge location.</Text>
                             <Text style={formStyles.label}>Latitude</Text>

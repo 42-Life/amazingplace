@@ -29,6 +29,7 @@ import ExpandableText from '@/components/ExpandableText';
 import PhotoLightbox from '@/components/PhotoLightbox';
 import {ChallengeTags} from '@/components/ChallengeTags';
 import {DEFAULT_VOTING_DAYS, addDays, getChallengeDate, getVotingStartDate} from '@/utils/challenge-dates';
+import {MAX_LOCATION_NAME_LENGTH} from '@/utils/location-name';
 import type {ChallengeLocation, ChallengeTagId, MediaType} from '@/constants/types';
 
 // Where the map starts on step 2: BU College of Arts and Sciences
@@ -105,10 +106,10 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
         startCoordinate = fixedCoordinate;
     }
 
-    // Step 2 sets only the radius when the location was already chosen on the map
+    // Step 2 sets only the radius and the nickname when the location was already chosen on the map
     let locationStepTitle = 'Location';
     if (fixedCoordinate) {
-        locationStepTitle = 'Radius';
+        locationStepTitle = 'Radius and name';
     }
     const stepTitles = ['Details', locationStepTitle, 'Review'];
 
@@ -122,6 +123,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
     const [previewUri, setPreviewUri] = useState<string | null>(null);  // preview photo on the phone, uploaded on submit (null = none)
     const [isPreviewOpen, setIsPreviewOpen] = useState(false);       // true while the enlarged preview photo is showing (review step)
     const [coordinate, setCoordinate] = useState(startCoordinate);   // the spot under the pin
+    const [locationName, setLocationName] = useState('');            // what to call the spot, e.g. "The BU Beach" ('' = no nickname)
     const [radiusM, setRadiusM] = useState(DEFAULT_RADIUS_M);        // entries must be taken within this many meters of the pin
     const [startAt, setStartAt] = useState(getChallengeDate());      // first day of the challenge, YYYY-MM-DD (starts as today)
     const [endAt, setEndAt] = useState('');                         // last day of entries, YYYY-MM-DD ('' = not picked yet)
@@ -218,6 +220,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
         setPreviewUri(null);
         setIsPreviewOpen(false);
         setCoordinate(startCoordinate);
+        setLocationName('');
         setRadiusM(DEFAULT_RADIUS_M);
         setStartAt(getChallengeDate());
         setEndAt('');
@@ -289,6 +292,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                     media_type: mediaType,
                     price_cents: priceCents ?? 0,
                     tags: tags,
+                    location_name: locationName,
                 },
                 previewUri,
             );
@@ -415,22 +419,38 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
         )
     }
 
-    // FORM STEP 2: PICK LOCATION AND RADIUS
+    // FORM STEP 2: PICK LOCATION, NAME IT, AND SET THE RADIUS
     //   The pin never moves on screen. The user drags the map under it,
     //   and whatever is at the centre when they let go is the location.
     //   The slider below sets how far from the pin entries may be taken (drawn as a circle).
     //   With a fixedCoordinate the map is locked on that spot and zooms to fit the circle instead.
+    //
+    //   The nickname sits here rather than on step 1 because it names the spot the user is
+    //   looking at. KeyboardAvoidingView lifts the panel clear of the keyboard; the map gives
+    //   up the height, which is fine while they're typing rather than panning.
     function LocationStep() {
         return(
-            <View style={styles.body}>
+            <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ChallengeAreaMap
                     coordinate={coordinate}
                     radiusM={radiusM}
                     onCoordinateChange={fixedCoordinate ? undefined : setCoordinate}
                 />
 
-                {/* Radius slider */}
+                {/* Nickname for the spot, then the radius slider */}
                 <View style={styles.radiusPanel}>
+                    <Text style={styles.label}>Name this spot</Text>
+                    <TextInput
+                        style={styles.input}
+                        value={locationName}
+                        onChangeText={setLocationName}
+                        placeholder="e.g. The BU Beach"
+                        placeholderTextColor={colors.inactive}
+                        maxLength={MAX_LOCATION_NAME_LENGTH}
+                        returnKeyType="done"
+                    />
+                    <Text style={styles.hint}>Optional. Shown instead of the coordinates, so people know the place by name.</Text>
+
                     <Text style={styles.label}>{radiusLabel}: {formatRadius(radiusM)}</Text>
                     <Slider
                         value={radiusM}
@@ -443,7 +463,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                     />
                     <Text style={styles.hint}>{mediaType === 'video' ? 'Videos' : 'Photos'} must be taken within this distance of the pin.</Text>
                 </View>
-            </View>
+            </KeyboardAvoidingView>
         )
     }
 
@@ -469,6 +489,7 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
             titleIcon = 'film-outline';
         }
         const mapBannerText = `${radiusLabel}: ${formatRadiusShort(radiusM)}`;   // e.g. "Photo radius: 300m"
+        const spotName = locationName.trim();   // '' when the creator skipped the nickname
 
         return(
             <ScrollView style={styles.body} contentContainerStyle={styles.reviewContent}>
@@ -483,6 +504,14 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                         importantForAccessibility="no-hide-descendants"
                     />
                 </View>
+
+                {/* 3b-ii: The nickname, under the title, where it reads as part of the challenge's identity */}
+                {spotName !== '' && (
+                    <View style={styles.reviewSpotRow}>
+                        <Ionicons name="location" size={16} color={colors.active} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+                        <Text style={styles.reviewSpotName}>{spotName}</Text>
+                    </View>
+                )}
 
                 {/* 3c: The map, with a banner along the bottom */}
                 <View style={styles.reviewMapFrame}>

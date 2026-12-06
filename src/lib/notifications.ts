@@ -29,6 +29,31 @@ export async function fetchNotifications(limit = 50): Promise<AppNotification[]>
 }
 
 
+// FETCH UNREAD WINS
+// The "You won!" messages this user hasn't seen yet, oldest first.
+// Oldest first because these are shown one popup at a time, and someone who has been away a
+// while should meet their wins in the order they happened rather than backwards.
+export async function fetchUnreadWins(): Promise<AppNotification[]> {
+    const {data, error} = await supabase
+        .from('notifications')
+        .select('id, type, title, body, challenge_id, read_at, created_at')
+        .eq('type', 'challenge_won')
+        .is('read_at', null)
+        .order('created_at', {ascending: true});
+    if (error) throw error;
+
+    return (data ?? []).map((row) => ({
+        id: row.id,
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        challengeId: row.challenge_id,
+        createdAt: row.created_at,
+        readAt: row.read_at,
+    }));
+}
+
+
 // FETCH UNREAD COUNT
 // head: true asks for the count only, not the rows
 export async function fetchUnreadCount(): Promise<number> {
