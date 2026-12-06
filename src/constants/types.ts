@@ -42,6 +42,7 @@ export type ChallengeLocation = {
     tags: ChallengeTagId[]
     price_cents: number     // entry fee in cents (0 = free). Stored in cents so no rounding can lose a penny
     preview_path: string | null   // optional preview photo, as its path in the "challenge-previews" bucket (null = none)
+    location_name: string | null  // what the creator calls the spot, e.g. "The BU Beach" (null = show coordinates instead)
 }
 
 // Where a photo or video was taken
@@ -197,4 +198,18 @@ export type AppNotification = {
 export type AccountStats = {
     challengesEntered: number
     challengesWon: number
+    moneyWonCents: number    // every prize share this account has been awarded, added up
+}
+
+// One prize this account has won. Recorded when voting closes, so the amount can't change
+// afterwards even if votes or refunds do. 'pending' until someone actually sends the money.
+export type Winning = {
+    challengeId: string
+    challengeTitle: string
+    locationName: string | null
+    amountCents: number       // this account's share of the pot
+    potCents: number          // the whole pot, every paid entry fee for the challenge
+    winnerCount: number       // how many accounts shared it (more than 1 when votes tied)
+    status: 'pending' | 'paid'
+    awardedAt: string
 }

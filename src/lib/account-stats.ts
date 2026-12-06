@@ -1,5 +1,6 @@
 // ACCOUNT STATS
-// Numbers shown on the account screen. Counted in the database (see supabase/notifications-and-stats.sql).
+// Numbers shown on the account screen. Counted in the database (see
+// supabase/schema/notifications.sql for the counts, challenge_winnings.sql for the money).
 
 // KEY IMPORTS
 import {supabase} from '@/lib/supabase';
@@ -16,5 +17,6 @@ export async function fetchMyStats(): Promise<AccountStats> {
     return {
         challengesEntered: row?.challenges_entered ?? 0,
         challengesWon: row?.challenges_won ?? 0,
+        moneyWonCents: row?.money_won_cents ?? 0,
     };
 }
