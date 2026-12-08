@@ -18,6 +18,8 @@ create table public.submissions (
     -- Lets votes point at (submission, challenge) together, so a vote's challenge_id
     -- must be the challenge the submission actually belongs to.
     constraint submissions_id_challenge_id_key unique (id, challenge_id),
+    -- One submission per account per challenge.
+    constraint submissions_account_challenge_key unique (account_id, challenge_id),
     constraint submissions_challenge_id_fkey foreign key (challenge_id)
         references public.challenges (id) on delete cascade,
     constraint submissions_account_id_fkey foreign key (account_id)
@@ -51,6 +53,20 @@ create policy "users insert their own submissions"
         and public.challenge_phase(challenge_id) = 'entry'
     );
 
+-- People can swap their photo or video for a new one until entries close.
+create policy "users update their own submissions"
+    on public.submissions for update
+    to authenticated
+    using (
+        account_id = public.current_account_id()
+        and public.challenge_phase(challenge_id) = 'entry'
+    )
+    with check (
+        account_id = public.current_account_id()
+        and public.has_challenge_access(challenge_id, public.current_account_id())
+        and public.challenge_phase(challenge_id) = 'entry'
+    );
+
 create policy "users delete their own submissions"
     on public.submissions for delete
     to authenticated
@@ -60,5 +76,10 @@ create policy "users delete their own submissions"
 create trigger validate_submission_media_type
     before insert on public.submissions
     for each row execute function public.validate_submission_media_type();
+
+-- See validate_submission_update in functions.sql.
+create trigger validate_submission_update
+    before update on public.submissions
+    for each row execute function public.validate_submission_update();
 
 grant all on table public.submissions to anon, authenticated, service_role;

@@ -32,6 +32,8 @@ export type Capture =
 // Its message is written for users, so the app can show it as is.
 export class SubmissionError extends Error {}
 
+const ALREADY_ENTERED_MESSAGE = 'You already entered this challenge. Each person gets one entry.';
+
 // CAPTURE LOCATION ERROR
 // Thrown when a photo or video can't be entered because of where it was taken (or because we don't know where).
 // Its message is written for users, so the app can show it as is.
@@ -67,14 +69,45 @@ export function checkCaptureLocation(
 }
 
 
+// FETCH MY SUBMISSION TO ONE CHALLENGE
+// The signed-in user's entry, or null if they haven't entered.
+// Each account gets one submission per challenge (enforced by the submissions table).
+export async function fetchMyChallengeSubmission(challengeId: string): Promise<{id: string; image_path: string} | null> {
+    const account = await fetchMyAccount();
+    if (!account) return null;
+
+    const {data, error} = await supabase
+        .from('submissions')
+        .select('id, image_path')
+        .eq('challenge_id', challengeId)
+        .eq('account_id', account.id)
+        .order('created_at', {ascending: false})
+        .limit(1)
+        .maybeSingle();
+    if (error) throw error;
+    return data;
+}
+
+
+// DELETE A STORED FILE
+// Never stops the caller: a leftover file is worth logging, not worth failing over.
+//   Storage reports no error when it wasn't allowed to delete, so check that something came back too
+async function removeFile(bucket: string, path: string): Promise<void> {
+    const {data, error} = await supabase.storage.from(bucket).remove([path]);
+    if (error || data.length === 0) console.error('Orphaned file left in storage:', path, error);
+}
+
+
 // UPLOAD A SUBMISSION TO A CHALLENGE
 // Takes a photo or video stored on the phone, checks it was taken inside the challenge's circle,
 // uploads it, and records it as a submission (with where it was taken; for videos, where recording started).
+// isReplacing: the user chose to change their entry, so swap the new file in for their old one.
 // Returns the file's public web link.
 export async function uploadSubmission(
     capture: Capture,
     challenge: ChallengeLocation,
     location: PhotoLocation | null,
+    isReplacing = false,
 ): Promise<string> {
     const challengeId = challenge.id;
     const {mediaType, uri} = capture;
@@ -107,6 +140,12 @@ export async function uploadSubmission(
     const user = session?.user;
     if (!user) throw new Error('Please sign in first.');
 
+    //   One entry per person. The database refuses a second one too; checking here saves uploading the file first
+    const existing = await fetchMyChallengeSubmission(challengeId);
+    if (existing && !isReplacing) {
+        throw new SubmissionError(ALREADY_ENTERED_MESSAGE);
+    }
+
     // Step 2: Work out the file type and its path in storage: <userId>/<challengeId>-<timestamp>.<ext>
     //   Starting with the user's ID is required, since the storage rules only let
     //   users upload into their own folder.
@@ -135,27 +174,32 @@ export async function uploadSubmission(
 
     // Step 5: Record the submission in the database (account_id is filled in automatically from the signed-in user's account)
     //   image_path holds the file's path for both photos and videos
-    const {error: insertError} = await supabase
-        .from('submissions')
-        .insert({
-            challenge_id: challengeId,
-            image_path: filePath,
-            media_type: mediaType,
-            duration_ms: capture.mediaType === 'video' ? capture.durationMs : null,
-            latitude: location.latitude,
-            longitude: location.longitude,
-        });
+    //   A changed entry keeps its row, so it keeps its comments too
+    const details = {
+        image_path: filePath,
+        duration_ms: capture.mediaType === 'video' ? capture.durationMs : null,
+        latitude: location.latitude,
+        longitude: location.longitude,
+    };
+    const submissions = supabase.from('submissions');
+    const {data: saved, error: saveError} = existing
+        ? await submissions.update(details).eq('id', existing.id).select('id').maybeSingle()
+        : await submissions.insert({challenge_id: challengeId, media_type: mediaType, ...details}).select('id').maybeSingle();
 
     // Step 6: If saving the submission failed, delete the uploaded file so nothing is left orphaned
-    if (insertError) {
-        //   Supabase methods resolve with {error} instead of throwing, so check it:
-        //   a silent failure here leaves the orphaned file this step exists to prevent
-        const {error: removeError} = await supabase.storage.from(bucket).remove([filePath]);
-        if (removeError) console.error('Orphaned file left in storage:', filePath, removeError);
-        throw insertError;
+    if (saveError || !saved) {
+        await removeFile(bucket, filePath);
+        //   23505 = unique rule broken (already entered, e.g. from another phone while this one was uploading)
+        if (saveError?.code === '23505') throw new SubmissionError(ALREADY_ENTERED_MESSAGE);
+        if (saveError) throw saveError;
+        //   No error but no row either: the database wouldn't let this entry be changed
+        throw new SubmissionError('Your submission could not be changed. Entries may have closed.');
     }
 
-    // Step 7: Return the file's public link, so the app can display it later
+    // Step 7: The old file isn't used any more, so delete it
+    if (existing) await removeFile(bucket, existing.image_path);
+
+    // Step 8: Return the file's public link, so the app can display it later
     return getMediaUrl(mediaType, filePath);
 }
 

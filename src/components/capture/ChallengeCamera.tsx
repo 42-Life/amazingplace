@@ -23,10 +23,12 @@ import TextButton from '@/components/capture/ButtonWithText';
 type ChallengeCameraProps = {
     challenge: ChallengeLocation,   // the only challenge photos taken here can be submitted to
     onClose: () => void,            // closes the camera and returns to the challenge page
+    onSubmitted: () => void,        // called once the entry is in; there's only one per person, so the camera is done
+    isReplacing: boolean,           // the user already entered, so this photo takes the place of their old one
 }
 
 // MAIN FUNCTION
-export default function ChallengeCamera({challenge, onClose}: ChallengeCameraProps) {
+export default function ChallengeCamera({challenge, onClose, onSubmitted, isReplacing}: ChallengeCameraProps) {
     // Hook variables
     const cameraRef = useRef<CameraView>(null);
     const [permission, requestPermission] = useCameraPermissions();
@@ -98,11 +100,15 @@ export default function ChallengeCamera({challenge, onClose}: ChallengeCameraPro
         try {
             // STEP 3: Upload the photo and record the submission (see src/lib/photos.ts)
             //   Also checks the photo was taken inside the challenge's radius
-            await uploadSubmission({mediaType: 'photo', uri: photoUri}, challenge, photoLocation);
+            await uploadSubmission({mediaType: 'photo', uri: photoUri}, challenge, photoLocation, isReplacing);
 
-            // STEP 4: Confirm success and go back to the camera
-            Alert.alert('Photo submitted!', `Your photo was entered into "${challenge.title}".`);
-            resetPhoto();
+            // STEP 4: Confirm success and leave the camera
+            if (isReplacing) {
+                Alert.alert('Submission changed!', `Your new photo is now your entry in "${challenge.title}".`);
+            } else {
+                Alert.alert('Photo submitted!', `Your photo was entered into "${challenge.title}".`);
+            }
+            onSubmitted();
         } catch (err) {
             // STEP 5: On failure, keep the photo on screen so the user can try again
             if (err instanceof SubmissionError) {
@@ -151,7 +157,7 @@ export default function ChallengeCamera({challenge, onClose}: ChallengeCameraPro
                 {/* 2. Retake / Submit buttons. Submit always goes to this challenge. */}
                 <View style={photoCaptureStyles.previewButtons}>
                     <TextButton label={"Retake Photo"} variant={"secondary"} onPress={resetPhoto} disabled={isUploading} />
-                    <TextButton label={"Submit Photo"} onPress={handleSubmit} disabled={isUploading} />
+                    <TextButton label={isReplacing ? "Replace Photo" : "Submit Photo"} onPress={handleSubmit} disabled={isUploading} />
                 </View>
 
                 {/* 3. Spinner shown on top of everything while uploading */}
