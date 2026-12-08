@@ -1,5 +1,5 @@
 // EXPLORE SCREEN
-// Map and list of challenge locations. Tap a pin to see the challenge's details,
+// Map and list of challenge locations. Tap a pin to see the challenge's details, swipe those to see nearby ones,
 // or long-press anywhere to create a new challenge on that spot.
 // Challenges can be filtered by start date, photo/video, and distance from the user.
 
@@ -7,27 +7,28 @@
 import TextInput from '@/components/KeyboardTextInput';
 // React/Expo
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { LocationAccuracy } from 'expo-location';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import MapView, { Marker, type LatLng, type LongPressEvent, type Region } from 'react-native-maps';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Internal Imports
 import CreateChallengeForm from '@/components/CreateChallengeForm';
+import ChallengeCardPager from '@/components/explore/ChallengeCardPager';
 import ChallengeFilterModal from '@/components/explore/ChallengeFilterModal';
 import ChallengeList from '@/components/explore/ChallengeList';
 import { challengeMapMarkersStyles, challengeListStyles as styles } from "@/constants/styles";
 import { theme } from "@/constants/theme";
 import { ChallengeLocation, ChallengeSort } from "@/constants/types";
-import { getPreviewUrl } from "@/lib/challenge-previews";
 import { fetchChallenges } from "@/lib/challenges";
 // Search stays in filter.ts; the combined filters (date + photo/video + distance) live in challenge-filters.ts
 import { searchChallengesByName } from '@/lib/filter';
 import { applyChallengeFilters, countActiveFilters, NO_FILTERS, type ChallengeFilters } from '@/lib/challenge-filters';
-import { getChallengeDate } from '@/utils/challenge-dates';
+import { getChallengeDate, getChallengePhase } from '@/utils/challenge-dates';
+import { buildChallengeRoute } from '@/utils/challenge-route';
+import { distanceInMeters } from '@/utils/distance';
 import {
     ActivityIndicator,
     Keyboard,
@@ -53,6 +54,9 @@ const FALLBACK_LOCATION: Region = {
 
 // Zoom level when we start on the user's location. The smaller the value, the more zoomed in. Can play around with this.
 const USER_LOCATION_DELTA = 0.05
+
+// How far above the middle of the map a swiped-to pin sits, as a share of the map's height
+const CARD_PIN_OFFSET = 0.25
 
 // MAIN FUNCTION
 export default function ExploreScreen() {
@@ -112,6 +116,14 @@ export default function ExploreScreen() {
         () => sortChallenges(visibleLocations, sort),
         [visibleLocations, sort],
     );
+    // SWIPING ORDER for the map's cards: a fixed line through every loaded challenge, with nearby ones side by side.
+    //   Built from the unfiltered list, then thinned to what's visible, so filtering (or walking around with
+    //   a distance filter on) only skips challenges and never reorders them.
+    const challengeRoute = useMemo(() => buildChallengeRoute(locations, distanceInMeters), [locations]);
+    const visibleRoute = useMemo(() => {
+        const visibleIds = new Set(visibleLocations.map((location) => location.id));
+        return challengeRoute.filter((location) => visibleIds.has(location.id));
+    }, [challengeRoute, visibleLocations]);
     const [initialRegion, setInitialRegion] = useState<Region | null>(null);   // null until we know where to start the map
     const [hasLocationPermission, setHasLocationPermission] = useState(false); // controls the blue "you are here" dot
 
@@ -353,6 +365,21 @@ export default function ExploreScreen() {
         setSelectedLocation(location);
     }
 
+    // SWIPE THE CARD: select the next challenge along and slide the map over to its pin, keeping the zoom
+    const handleCardSwipe = (location: ChallengeLocation) => {
+        setSelectedLocation(location);
+        const region = lastMapRegion ?? initialRegion;
+        if (!region) return;
+        // Center a little south of the pin, so the pin sits above the card instead of behind it
+        const center = {
+            latitude: location.latitude - region.latitudeDelta * CARD_PIN_OFFSET,
+            longitude: location.longitude,
+        };
+        // Saved by hand because the map doesn't always report moves made by code
+        setLastMapRegion({...region, ...center});
+        mapRef.current?.animateCamera({center}, {duration: 400});
+    }
+
     // LONG PRESS HANDLER: start a new challenge wherever the user held down
     const handleLongPress = (event: LongPressEvent) => {
         setSelectedLocation(null);          // hide any open challenge card so the popups can't overlap
@@ -379,7 +406,7 @@ export default function ExploreScreen() {
         setDraftCoordinate(null);
     }
 
-    // MAP PINS: one dot per challenge, orange for the selected one and teal for the rest
+    // MAP PINS: one dot per challenge, teal while it's in voting and orange otherwise. The selected one is darker and bigger
     //   SetMarkers and DisplayChallengeInfoCard below are called as plain functions ({SetMarkers(...)}),
     //   not rendered as components (<SetMarkers />). Because they're defined inside ExploreScreen, each
     //   render makes brand-new functions; used as components, React would treat every one as a
@@ -391,6 +418,10 @@ export default function ExploreScreen() {
         return (locations.map((location:ChallengeLocation) =>
             {
                 const isLocationSelected = selectedLocation?.id === location.id;
+                const isVoting = getChallengePhase(location) === 'voting';
+                const pinColor = isVoting
+                    ? (isLocationSelected ? colors.challengeMarkerVotingSelected : colors.challengeMarkerVoting)
+                    : (isLocationSelected ? colors.active : colors.challengeMarker);
 
                 return(
                     <Marker
@@ -408,7 +439,7 @@ export default function ExploreScreen() {
                             accessibilityLabel={location.title}   // without this the map is unusable with a screen reader
                             style={[
                                 challengeMapMarkersStyles.dot,
-                                {backgroundColor: isLocationSelected ? colors.active : colors.challengeMarker}, // orange when selected; teal otherwise
+                                {backgroundColor: pinColor},
                                 isLocationSelected && challengeMapMarkersStyles.dotSelected
                             ]}
                         />
@@ -418,34 +449,21 @@ export default function ExploreScreen() {
         )
     }
 
-    // CHALLENGE CARD: title, description, preview photo and a button into the challenge, for the selected pin
+    // CHALLENGE CARD: the selected challenge's details, which swipe to the challenges nearby
     function DisplayChallengeInfoCard() {
         // Hidden while a new challenge is being written, so the two popups can't overlap
         if (!selectedLocation || draftCoordinate) return null;
 
-        // Only challenges whose creator added a preview photo have one to show
-        const previewUrl = getPreviewUrl(selectedLocation.preview_path);
+        // The open challenge can drop out of the visible ones (e.g. walking away with a distance filter on).
+        //   Its card stays up, with nothing to swipe to.
+        const isOnRoute = visibleRoute.some((location) => location.id === selectedLocation.id);
 
         return(
-            <View style={[challengeMapMarkersStyles.card, {backgroundColor: colors.background}]}>
-                {previewUrl ? (
-                    <Image
-                        source={{uri: previewUrl}}
-                        style={challengeMapMarkersStyles.cardImage}
-                        contentFit="cover"
-                        transition={200}
-                        accessibilityLabel={`Preview photo for ${selectedLocation.title}`}
-                    />
-                ) : null}
-                <Text style={[challengeMapMarkersStyles.cardTitle, {color: colors.text}]}>{selectedLocation.title}</Text>
-                <Text style={[challengeMapMarkersStyles.cardBody, {color: colors.text}]}>{selectedLocation.description}</Text>
-                <Pressable
-                    style={[challengeMapMarkersStyles.button, {backgroundColor: colors.active}]}
-                    onPress={() => router.push(`/challenge/${selectedLocation.id}`)}
-                >
-                    <Text style={challengeMapMarkersStyles.buttonText}>View challenge</Text>
-                </Pressable>
-            </View>
+            <ChallengeCardPager
+                challenges={isOnRoute ? visibleRoute : [selectedLocation]}
+                selectedId={selectedLocation.id}
+                onSelect={handleCardSwipe}
+            />
         )
     }
 
@@ -467,7 +485,7 @@ export default function ExploreScreen() {
                     />
                 )}
                 {/* STEP 2: map view */}
-                {viewMode === 'map' && <View style={styles.fill}>
+                {viewMode === 'map' && <GestureHandlerRootView style={styles.fill}>
                     {initialRegion ? (
                         <MapView
                             ref={mapRef}
@@ -482,7 +500,7 @@ export default function ExploreScreen() {
                             showsMyLocationButton={hasLocationPermission}
                             mapPadding={{top: insets.top + 80, right: 0, bottom: 0, left: 0}}
                         >
-                            {/* 2a: Show all location markers that pass the filters, orange*/}
+                            {/* 2a: Show all location markers that pass the filters */}
                             {SetMarkers(visibleLocations, selectedLocation)}
 
                             {/* 2b: Pin dropped where the user long-pressed, until they save or cancel */}
@@ -498,7 +516,7 @@ export default function ExploreScreen() {
                     {
                         DisplayChallengeInfoCard() // Displays Challenge information conditionally, ie if a location has been selected
                     }
-                </View>}
+                </GestureHandlerRootView>}
 
                 {/* STEP 3: floating search bar */}
                 <View style={[styles.searchBar, {top: insets.top + 16}]}>
