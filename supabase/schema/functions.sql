@@ -239,6 +239,25 @@ begin
 end;
 $$;
 
+-- Changing a submission may only swap its photo or video (and where and how long it was captured).
+-- Row level security can't compare old and new values, so a trigger does it.
+create or replace function public.validate_submission_update()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+    if new.id <> old.id
+       or new.account_id <> old.account_id
+       or new.challenge_id <> old.challenge_id
+       or new.media_type <> old.media_type
+       or new.created_at <> old.created_at then
+        raise exception 'Only a submission''s photo or video can be changed.';
+    end if;
+    return new;
+end;
+$$;
+
 -- A vote can only switch submissions within the same challenge.
 -- Row level security can't compare old and new values, so a trigger does it.
 create or replace function public.validate_vote_update()

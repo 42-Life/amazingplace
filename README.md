@@ -124,6 +124,14 @@ filming. The database stores where each entry was taken but does not compare it 
 To test a challenge from somewhere else, set `ENFORCE_CAPTURE_RADIUS` to `false` in that file,
 and set it back before committing.
 
+## One entry per person
+
+Each account can submit to a challenge once. The `submissions_account_challenge_key` constraint
+enforces it; the app also checks before uploading.
+
+Once you've entered, the entry button becomes a grey **Change Submission** button, which swaps your
+photo or video for a new one. It works until entries close, and the entry keeps its comments.
+
 ## Preview photos
 
 A challenge can carry one optional preview photo, picked from the creator's photo library on

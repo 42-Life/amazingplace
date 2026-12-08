@@ -26,6 +26,8 @@ import TextButton from '@/components/capture/ButtonWithText';
 type ChallengeVideoCameraProps = {
     challenge: ChallengeLocation,   // the only challenge videos recorded here can be submitted to
     onClose: () => void,            // closes the camera and returns to the challenge page
+    onSubmitted: () => void,        // called once the entry is in; there's only one per person, so the camera is done
+    isReplacing: boolean,           // the user already entered, so this video takes the place of their old one
 }
 
 // A finished recording, waiting to be previewed and submitted
@@ -38,7 +40,7 @@ type Recording = {
 
 
 // MAIN FUNCTION
-export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVideoCameraProps) {
+export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, isReplacing}: ChallengeVideoCameraProps) {
     const insets = useSafeAreaInsets();
 
     // Hook variables
@@ -180,11 +182,16 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
                 {mediaType: 'video', uri: recording.uri, durationMs: recording.durationMs, endLocation: recording.endLocation},
                 challenge,
                 recording.startLocation,
+                isReplacing,
             );
 
-            // Step 4: Confirm success and go back to the camera
-            Alert.alert('Video submitted!', `Your video was entered into "${challenge.title}".`);
-            setRecording(null);
+            // Step 4: Confirm success and leave the camera
+            if (isReplacing) {
+                Alert.alert('Submission changed!', `Your new video is now your entry in "${challenge.title}".`);
+            } else {
+                Alert.alert('Video submitted!', `Your video was entered into "${challenge.title}".`);
+            }
+            onSubmitted();
         } catch (err) {
             // Step 5: On failure, keep the video on screen so the user can try again
             //   Location, length and size problems have messages written for users
@@ -246,7 +253,7 @@ export default function ChallengeVideoCamera({challenge, onClose}: ChallengeVide
                 {/* 2. Retake / Submit buttons. Submit always goes to this challenge. */}
                 <View style={styles.previewButtons}>
                     <TextButton label="Retake Video" variant="secondary" onPress={discardRecording} disabled={isUploading} />
-                    <TextButton label="Submit Video" onPress={handleSubmit} disabled={isUploading} />
+                    <TextButton label={isReplacing ? "Replace Video" : "Submit Video"} onPress={handleSubmit} disabled={isUploading} />
                 </View>
 
                 {/* 3. Spinner shown on top of everything while uploading */}

@@ -24,6 +24,7 @@ import { theme } from '@/constants/theme';
 import type { ChallengeLocation } from '@/constants/types';
 import { useChallengeEntry } from '@/hooks/use-challenge-entry';
 import { fetchChallengeById } from '@/lib/challenges';
+import { fetchMyChallengeSubmission } from '@/lib/photos';
 import { isPaidChallenge } from '@/lib/payments';
 import { formatPrice } from '@/utils/price';
 import { describeChallengePhase, formatChallengeDate, getChallengePhase, getVotingClosedMessage, getVotingStartDate } from '@/utils/challenge-dates';
@@ -38,6 +39,7 @@ export default function ChallengeScreen() {
     const {id} = useLocalSearchParams<{id: string}>();
 
     const [challenge, setChallenge] = useState<ChallengeLocation | null>(null);
+    const [hasEntered, setHasEntered] = useState(false);         // true once this user has submitted (one entry per person)
 
     // Loading useStates:
     const [isLoading, setIsLoading] = useState(true);
@@ -54,9 +56,17 @@ export default function ChallengeScreen() {
                 setIsLoading(true);
                 setErrorMessage(null);
 
-                // Step 2: get the challenge
-                const result = await fetchChallengeById(id);
+                // Step 2: get the challenge, and whether this user has already entered it
+                //   If that second check fails, show the challenge anyway: a repeat entry is refused on submit
+                const [result, mySubmission] = await Promise.all([
+                    fetchChallengeById(id),
+                    fetchMyChallengeSubmission(id).catch((err) => {
+                        console.error("Could not check for an existing entry:", err);
+                        return null;
+                    }),
+                ]);
                 if (!isMounted) return;
+                setHasEntered(mySubmission !== null);
 
                 // Step 3: show it, or say so if the id matched nothing
                 if (result) {
@@ -99,6 +109,8 @@ export default function ChallengeScreen() {
     // WHAT THE BUTTON DOES
     //   Already in: straight to the camera.
     //   Not yet: pay first, and only open the camera if that worked.
+    //   Already submitted: the button turns grey, and the camera swaps the entry for a new one.
+    const isChangingEntry = hasEntered && entry.hasAccess;
     const openCamera = () => setIsCameraOpen(true);
     const payThenOpenCamera = async () => {
         const paid = await entry.pay();
@@ -109,9 +121,14 @@ export default function ChallengeScreen() {
     //   Video challenges get the video camera, photo challenges the photo camera
     if (isCameraOpen && challenge && phase === 'entry') {
         const closeCamera = () => setIsCameraOpen(false);
+        // Entered: back to the challenge page, where the button now changes the entry
+        const finishEntry = () => {
+            setHasEntered(true);
+            setIsCameraOpen(false);
+        };
         return isVideoChallenge
-            ? <ChallengeVideoCamera challenge={challenge} onClose={closeCamera} />
-            : <ChallengeCamera challenge={challenge} onClose={closeCamera} />
+            ? <ChallengeVideoCamera challenge={challenge} onClose={closeCamera} onSubmitted={finishEntry} isReplacing={hasEntered} />
+            : <ChallengeCamera challenge={challenge} onClose={closeCamera} onSubmitted={finishEntry} isReplacing={hasEntered} />
     }
 
     return(
@@ -188,6 +205,7 @@ export default function ChallengeScreen() {
                             accessibilityRole="button"
                             style={({pressed}) => [
                                 styles.enterButton,
+                                isChangingEntry && styles.changeButton,
                                 pressed && styles.enterButtonPressed,
                                 (entry.isChecking || entry.isPaying) && styles.enterButtonDisabled,
                             ]}
@@ -196,7 +214,7 @@ export default function ChallengeScreen() {
                                 <ActivityIndicator color={colors.buttonIconColor} />
                             ) : (
                                 <Text style={styles.enterButtonText}>
-                                    {entry.hasAccess
+                                    {isChangingEntry ? 'Change Submission' : entry.hasAccess
                                         ? (isVideoChallenge ? 'Record Video' : 'Enter Challenge')
                                         : `Pay ${formatPrice(challenge.price_cents)} to enter`}
                                 </Text>

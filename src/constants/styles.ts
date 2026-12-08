@@ -645,6 +645,7 @@ export const challengeDetailStyles = StyleSheet.create({
     safe: {flex: 1, backgroundColor: colors.background},
     footer: {paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.tabBarBorder, gap: 8},
     enterButton: {minHeight: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.active, borderRadius: 12},
+    changeButton: {backgroundColor: colors.inactive},   // grey, once the user has entered
     enterButtonPressed: {opacity: 0.8},
     enterButtonDisabled: {opacity: 0.6},
     enterButtonText: {fontSize: 16, fontWeight: '700', color: colors.buttonIconColor},
