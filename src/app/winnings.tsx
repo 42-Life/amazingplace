@@ -24,15 +24,17 @@ import type {Winning} from '@/constants/types';
 
 // MAIN FUNCTION
 export default function WinningsScreen() {
+    // STEP 1: Establish state management
     const [items, setItems] = useState<Winning[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+    // STEP 2: Calculate total money won, to be displayed
     // Only paid challenges contribute money, so the total can be 0 with rows on screen
     const totalCents = items.reduce((sum, item) => sum + item.amountCents, 0);
 
-    // LOAD WINNINGS: each time the screen comes into view, and on pull-to-refresh
+    // STEP 3: Load the winnings. Run each time the screen comes into view, and on pull-to-refresh
     const load = useCallback(async (isPullToRefresh = false) => {
         if (isPullToRefresh) setIsRefreshing(true);
         setErrorMessage(null);
@@ -47,14 +49,17 @@ export default function WinningsScreen() {
         }
     }, []);
 
+    // STEP 4: Ensures load runs every time the screen comes into view
     useFocusEffect(useCallback(() => {load();}, [load]));
 
+    // Back button
     // Leaves the screen. Falls back to the account tab if there is nothing to go back to.
     const handleBack = () => {
         if (router.canGoBack()) router.back();
         else router.replace('/account');
     };
 
+    // Step 6: Render element
     return (
         <SafeAreaView style={screenShellStyles.safe} edges={['top']}>
             {/* HEADER: back and title (reuses the inbox header, so the two screens match) */}

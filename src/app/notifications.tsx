@@ -14,11 +14,13 @@ import type {AppNotification} from '@/constants/types';
 
 // MAIN FUNCTION
 export default function NotificationsScreen() {
+    // Step 1: State management
     const [items, setItems] = useState<AppNotification[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+    // STEP 2: Count unread messages
     const unreadCount = items.filter((n) => !n.readAt).length;
 
     // LOAD MESSAGES: each time the screen comes into view, and on pull-to-refresh
@@ -36,17 +38,19 @@ export default function NotificationsScreen() {
         }
     }, []);
 
+    // STEP 3: Loads each time screen is put back in view
     useFocusEffect(useCallback(() => {load();}, [load]));
 
+    // Back button, similar to winnings.tsx
     // Leaves the inbox. Falls back to the account tab if there is nothing to go back to.
     const handleBack = () => {
         if (router.canGoBack()) router.back();
         else router.replace('/account');
     }
 
-    // KEY HANDLER: OPEN A MESSAGE
+    // STEP 4: KEY HANDLER: OPEN A MESSAGE
     const handleOpen = (item: AppNotification) => {
-        // STEP 1: Show it as read straight away, then tell the server. Reload if that fails.
+        // STEP 4a: Show it as read straight away, then tell the server. Reload if that fails.
         if (!item.readAt) {
             const now = new Date().toISOString();
             setItems((current) => current.map((n) => n.id === item.id ? {...n, readAt: now} : n));
@@ -56,11 +60,11 @@ export default function NotificationsScreen() {
             });
         }
 
-        // STEP 2: Messages about a challenge open that challenge
+        // STEP 4b: Messages about a challenge open that challenge
         if (item.challengeId) router.push(`/challenge/${item.challengeId}`);
     }
 
-    // KEY HANDLER: MARK ALL READ
+    // STEP 5: KEY HANDLER: MARK ALL READ
     const handleMarkAll = () => {
         const now = new Date().toISOString();
         setItems((current) => current.map((n) => n.readAt ? n : {...n, readAt: now}));
@@ -70,6 +74,7 @@ export default function NotificationsScreen() {
         });
     }
 
+    // STEP 6: Render screen
     return (
         <SafeAreaView style={screenShellStyles.safe} edges={['top']}>
             {/* HEADER: back, title, mark all read */}

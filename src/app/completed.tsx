@@ -1,3 +1,4 @@
+
 // COMPLETED SCREEN
 // Every challenge the user joined that is now over. Opened from the Completed row on the
 // Account screen. Tapping one opens its normal challenge page, which is view-only by then.
@@ -17,11 +18,12 @@ import {formatChallengeDate} from '@/utils/challenge-dates';
 
 // MAIN FUNCTION
 export default function CompletedScreen() {
+    // Step 1: State management
     const [challenges, setChallenges] = useState<ParticipatingChallenge[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-    // LOAD CHALLENGES: each time the screen comes into view, and on "Try again"
+    // Step 2: LOAD CHALLENGES: each time the screen comes into view, and on "Try again"
     const load = useCallback(async () => {
         setErrorMessage(null);
         try {
@@ -34,19 +36,23 @@ export default function CompletedScreen() {
         }
     }, []);
 
+    // Load challenges each time focus is set to this screen; same pattern w winnings * notifs
     useFocusEffect(useCallback(() => {load();}, [load]));
 
+    // Try again btn -- show spinner for loading, reload after
     const handleRetry = () => {
         setIsLoading(true);
         load();
     };
 
+    // Back button
     // Leaves the screen. Falls back to the account tab if there is nothing to go back to.
     const handleBack = () => {
         if (router.canGoBack()) router.back();
         else router.replace('/account');
     };
 
+    // STEP 3: Draw Screen
     return (
         <SafeAreaView style={screenShellStyles.safe} edges={['top', 'bottom']}>
             {/* HEADER: back and title (reuses the inbox header, so the screens match) */}
