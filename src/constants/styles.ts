@@ -251,7 +251,7 @@ export const photoCaptureStyles = StyleSheet.create({
     recordDot: {width: 58, height: 58, borderRadius: 29, backgroundColor: colors.record},
     recordStop: {width: 28, height: 28, borderRadius: 6, backgroundColor: colors.record},
 
-    // Video camera: timer pill at the top, red while recording
+    // Video camera: pill at the top, with the time limit before recording and the video's length after
     timer: {
         position: 'absolute',
         alignSelf: 'center',
@@ -263,7 +263,6 @@ export const photoCaptureStyles = StyleSheet.create({
         borderRadius: 16,
         backgroundColor: 'rgba(0,0,0,0.55)',
     },
-    timerRecording: {backgroundColor: colors.record},
     timerText: {color: colors.record, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums']},
 
     // Video camera: small note above the controls (e.g. recording without sound)

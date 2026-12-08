@@ -54,7 +54,6 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
 
     // Recording state
     const [isRecording, setIsRecording] = useState(false);         // true from pressing record until the video file is saved
-    const [elapsedS, setElapsedS] = useState(0);                   // seconds recorded so far, shown in the timer
     const lastProgressS = useRef(0);                               // the recorder's latest progress report, used for the video's length
     const [recording, setRecording] = useState<Recording | null>(null);
 
@@ -95,9 +94,8 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
             return;
         }
 
-        // Step 2: Reset the timer and remember when we started
+        // Step 2: Reset the recorded length and remember when we started
         setIsRecording(true);
-        setElapsedS(0);
         lastProgressS.current = 0;
         const startedAt = Date.now();
 
@@ -161,7 +159,6 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
     // The recorder reports how many seconds it has recorded so far
     function handleRecordingProgress({duration}: {duration: number}) {
         lastProgressS.current = duration;
-        setElapsedS(duration);
     }
 
     // KEY HANDLER: SUBMIT TO THIS CHALLENGE
@@ -291,12 +288,12 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
                 </>
             )}
 
-            {/* TIMER: time recorded out of the 30 s limit */}
-            <View style={[styles.timer, isRecording && styles.timerRecording, {top: insets.top + 22}]} accessibilityLiveRegion="polite">
-                <Text style={styles.timerText}>
-                    {formatDuration(isRecording ? elapsedS : 0)} / {formatDuration(MAX_VIDEO_DURATION_S)}
-                </Text>
-            </View>
+            {/* TIME LIMIT: shown until recording starts */}
+            {!isRecording && (
+                <View style={[styles.timer, {top: insets.top + 22}]}>
+                    <Text style={styles.timerText}>Time limit: {MAX_VIDEO_DURATION_S} seconds</Text>
+                </View>
+            )}
 
             {!hasSound && !isRecording && (
                 <Text style={styles.notice}>Recording without sound. Allow microphone access in Settings to add sound.</Text>
