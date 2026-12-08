@@ -91,9 +91,15 @@ create policy "creators update their own challenges"
     using (creator_account_id = public.current_account_id())
     with check (creator_account_id = public.current_account_id());
 
+-- A challenge that people have paid to enter can't be deleted: that would also delete the record
+-- of their payments, and the prize with it. challenge_pot_cents (in challenge_winnings.sql) adds
+-- up the confirmed entry fees, so 0 means nobody has paid.
 create policy "creators delete their own challenges"
     on public.challenges for delete to authenticated
-    using (creator_account_id = public.current_account_id());
+    using (
+        creator_account_id = public.current_account_id()
+        and public.challenge_pot_cents(id) = 0
+    );
 
 -- See set_default_voting_end_at in functions.sql.
 create trigger set_default_voting_end_at

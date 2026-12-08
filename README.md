@@ -115,6 +115,8 @@ The Managing view lists challenges owned by the signed-in account. New challenge
 
 Editing rules are checked in `src/lib/challenges.ts` (`validateChallengeEdits`) and again by the `validate_challenge_edit` database trigger, so a stale app can't get around them. The database uses its current calendar date when enforcing start and end date restrictions.
 
+A paid challenge can't be deleted once someone has paid to enter it. The delete policy on `challenges` enforces this, and the edit form shows a note instead of the Delete button.
+
 ## Entry location
 
 An entry only counts if it was captured inside the challenge's circle (`radius_m` metres around

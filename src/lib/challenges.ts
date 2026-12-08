@@ -12,6 +12,7 @@
 import type { ChallengeLocation, ChallengeTagId } from '@/constants/types';
 import { supabase } from '@/lib/supabase';
 import { fetchMyAccount } from '@/lib/accounts';
+import { hasPaidEntries } from '@/lib/payments';
 import { deleteChallengePreview, uploadChallengePreview } from '@/lib/challenge-previews';
 import { getChallengeDate, isValidChallengeDate } from '@/utils/challenge-dates';
 import { normalizeChallengeTags } from '@/utils/challenge-tags';
@@ -312,13 +313,19 @@ export async function updateChallenge(id: string, edits: ChallengeEdits): Promis
     return data as ChallengeLocation;
 }
 
+// Why a challenge can't be deleted, as shown to its creator
+export const PAID_ENTRIES_MESSAGE = 'People have already paid to enter this challenge, so it can’t be deleted.';
+
 // DELETE A CHALLENGE
 // The database removes its submissions, votes and comments with it (on delete cascade).
+// Refused once anyone has paid to enter. The delete policy on challenges enforces that too;
+// checking here first gives a readable message.
 // Like updateChallenge, asking for the deleted row back is how we tell "deleted" from
 // "matched nothing", since deleting zero rows isn't an error.
 export async function deleteChallenge(id: string): Promise<void> {
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
+    if (await hasPaidEntries(id)) throw new Error(PAID_ENTRIES_MESSAGE);
     const {data, error} = await supabase.from('challenges')
         .delete()
         .eq('id', id)
