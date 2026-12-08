@@ -150,7 +150,7 @@ export async function fetchChallengeById(id: string): Promise<ChallengeLocation 
 
 
 // NEW CHALLENGE TYPE
-// What the user fills in when creating a challenge (the app picks the id).
+// What the user fills in when creating a challenge (the database picks the id).
 // Everything here is required, matching the columns the database won't allow to be null.
 //   preview_path is left out: the form holds a photo off the phone, and createChallenge
 //   uploads it and fills the column in.
@@ -338,36 +338,6 @@ export async function deleteChallenge(id: string): Promise<void> {
 }
 
 
-// GENERATE CHALLENGE ID
-// Turns a title into a readable id (e.g. "BU CAS Photo Challenge" becomes "bu-cas-photo-challenge").
-// If another challenge already has that id, adds -2, -3, and so on until it's unique.
-async function generateChallengeId(title: string): Promise<string> {
-    // STEP 1: Make the title URL-friendly: lowercase letters, numbers and dashes only
-    //   Falls back to "challenge" if the title had no letters or numbers
-    const base = title
-        .toLowerCase()
-        .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')   // drops accents (é becomes e)
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 60)
-        .replace(/-+$/, '') || 'challenge';
-
-    // STEP 2: Include ended challenges here: their IDs are still taken.
-    const {data, error} = await supabase
-        .from('challenges')
-        .select('id')
-        .like('id', `${base}%`);
-    if (error) throw error;
-    const taken = new Set((data ?? []).map((row) => row.id as string));
-
-    // STEP 3: Use the plain id if it's free, otherwise count up until one is
-    if (!taken.has(base)) return base;
-    let suffix = 2;
-    while (taken.has(`${base}-${suffix}`)) suffix++;
-    return `${base}-${suffix}`;
-}
-
-
 // CREATE CHALLENGE
 // Checks the details, saves a new challenge to the database, and returns it (with its new id).
 // previewUri is the optional preview photo picked off the phone; it's uploaded here, once
@@ -428,29 +398,25 @@ export async function createChallenge(challenge: NewChallenge, previewUri?: stri
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
 
-    // STEP 4: Make an id that no other challenge is using
-    const id = await generateChallengeId(title);
-
-    // STEP 5: Upload the preview photo, if the creator picked one.
+    // STEP 4: Upload the preview photo, if the creator picked one.
     //   Last thing before the insert: everything that can refuse the challenge has run by now.
     const preview_path = previewUri ? await uploadChallengePreview(previewUri) : null;
 
-    // STEP 6: Insert the challenge and ask the database to send the saved row back
+    // STEP 5: Insert the challenge and ask the database to send the saved row back
+    //   No id here: the database makes a UUID for it
     const {data, error} = await supabase
         .from('challenges')
-        .insert({id, title, description, latitude, longitude, radius_m, start_at, end_at, voting_end_at, media_type, price_cents, tags, preview_path, location_name, creator_account_id: account.id})
+        .insert({title, description, latitude, longitude, radius_m, start_at, end_at, voting_end_at, media_type, price_cents, tags, preview_path, location_name, creator_account_id: account.id})
         .select(CHALLENGE_FIELDS)
         .single();
 
-    // STEP 7: Stop here if saving failed, deleting the preview photo first so no file
+    // STEP 6: Stop here if saving failed, deleting the preview photo first so no file
     //   is left in storage that nothing points at
-    //   Code 23505 means the id was taken after our check (someone else created a challenge at the same moment)
     if (error) {
         if (preview_path) await deleteChallengePreview(preview_path);
-        if (error.code === '23505') throw new Error('Another challenge was just created with a similar name. Please try again.');
         throw error;
     }
 
-    // STEP 8: Return the new challenge, so the app can show it right away
+    // STEP 7: Return the new challenge, so the app can show it right away
     return data as ChallengeLocation;
 }

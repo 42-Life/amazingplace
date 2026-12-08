@@ -37,7 +37,7 @@ import ChallengeTagPills from '@/components/ChallengeTagPill'
 export default function ChallengeScreen() {
     const {colors} = theme;
 
-    // The id from the route, e.g. /challenge/bu-cas-photo-challenge
+    // The id from the route, e.g. /challenge/3f2a...
     const {id} = useLocalSearchParams<{id: string}>();
 
     const [challenge, setChallenge] = useState<ChallengeLocation | null>(null);

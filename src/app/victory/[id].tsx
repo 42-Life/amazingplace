@@ -1,7 +1,7 @@
 // VICTORY SCREEN
 // One challenge the user won: their winning photo or video, the prize, how many people took part,
 // how many votes they got, and the comments on their entry. Opened by tapping a row on the
-// Victories screen. The id in the route is the challenge's, e.g. /victory/marsh-plaza-freeze-frame.
+// Victories screen. The id in the route is the challenge's, e.g. /victory/3f2a...
 //
 // Comments are read-only here; writing them happens on the submission page (submission/[id]).
 

@@ -1,11 +1,11 @@
 -- CHALLENGES
 -- One row per challenge: where it is, how big its area is, when it runs, and what it costs.
--- The id is a readable slug made from the title (e.g. "marsh-plaza-freeze-frame", see
--- generateChallengeId in src/lib/challenges.ts), so challenge links are readable.
+-- The id is a random UUID, filled in automatically. It's stored as text because older challenges
+-- and the seed scripts use ids made from the title (e.g. "marsh-plaza-freeze-frame").
 -- Dates are plain calendar dates, counted in Boston time (see challenge_today in functions.sql).
 
 create table public.challenges (
-    id text not null,
+    id text not null default gen_random_uuid()::text,
     title text not null,
     description text,
     latitude double precision not null,
