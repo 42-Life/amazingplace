@@ -3,7 +3,7 @@
 // the Account tab comes into view, so the numbers are fresh after the user enters something.
 //
 // "Money won" is what has been awarded, not what has been received: nothing is paid out yet.
-// The Winnings screen is where that gets spelled out, row by row.
+// The Victories screen is where that gets spelled out, row by row.
 
 // KEY IMPORTS
 import {useCallback, useState} from 'react';

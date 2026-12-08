@@ -1,55 +1,54 @@
-// SUBMISSIONS GALLERY
-// Full-screen popup showing a grid of every photo and video the user has submitted.
-// Opened from the gallery button on the Capture screen.
+// MY SUBMISSIONS SCREEN
+// A grid of every photo and video the user has submitted.
+// Opened from the Account screen, and from the gallery button on the photo and video cameras.
 
 // KEY IMPORTS
 import {useEffect, useState} from 'react';
-import {ActivityIndicator, FlatList, Modal, Pressable, Text, View} from 'react-native';
-import {SafeAreaView, SafeAreaProvider} from 'react-native-safe-area-context';
+import {ActivityIndicator, FlatList, Pressable, Text, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {router} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 // expo-image, not React Native's Image: this grid loads full-size remote photos,
 // and expo-image gives us disk caching and better memory behaviour for free
 import {Image} from 'expo-image';
 // Internal imports
 import {theme} from '@/constants/theme';
-import {galleryStyles} from '@/constants/styles';
+import {accountStyles, galleryStyles, screenShellStyles} from '@/constants/styles';
 import {fetchMySubmissions, type Submission} from '@/lib/photos';
 import VideoTile from '@/components/capture/VideoTile';
 
 
 // MAIN FUNCTION
-export default function SubmissionsGallery({visible, onClose}: {visible: boolean, onClose: () => void}) {
+export default function MySubmissionsScreen() {
     const {colors} = theme;
     const [submissions, setSubmissions] = useState<Submission[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string|null>(null);
 
-    // LOAD PHOTOS EACH TIME THE GALLERY OPENS
+    // LOAD SUBMISSIONS WHEN THE PAGE OPENS
     useEffect(function loadWhenOpened() {
-        // Nothing to load while the gallery is closed
-        if (!visible) {
-            return;
-        }
-
         async function loadSubmissions() {
-            // Step 1: Show the spinner and clear any old error
-            setIsLoading(true);
-            setErrorMessage(null);
             try {
-                // Step 2: Fetch this user's submissions from Supabase
+                // Step 1: Fetch this user's submissions from Supabase
                 const result = await fetchMySubmissions();
                 setSubmissions(result);
             } catch (err) {
-                // Step 3: If it fails, show a message instead of the grid
+                // Step 2: If it fails, show a message instead of the grid
                 console.error("Could not load submissions: ", err);
                 setErrorMessage('Could not load your submissions. Check your connection and try again.');
             } finally {
-                // Step 4: Hide the spinner either way
+                // Step 3: Hide the spinner either way
                 setIsLoading(false);
             }
         }
         loadSubmissions();
-    }, [visible]);
+    }, []);
+
+    // Leaves the screen. Falls back to the account tab if there is nothing to go back to.
+    function handleBack() {
+        if (router.canGoBack()) router.back();
+        else router.replace('/account');
+    }
 
     // Each tile is identified by its submission id
     function getSubmissionKey(item: Submission) {
@@ -109,22 +108,17 @@ export default function SubmissionsGallery({visible, onClose}: {visible: boolean
 
     // RENDER
     return(
-        <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-            <SafeAreaProvider>
-                <SafeAreaView style={galleryStyles.safe}>
+        <SafeAreaView style={screenShellStyles.safe} edges={['top']}>
+            {/* Step 1: Header: back and title (reuses the inbox header, so the screens match) */}
+            <View style={accountStyles.inboxHeader}>
+                <Pressable style={accountStyles.inboxBack} onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back">
+                    <Ionicons name="chevron-back" size={26} color={colors.text} />
+                </Pressable>
+                <Text style={accountStyles.inboxTitle}>My Submissions</Text>
+            </View>
 
-                    {/* Step 1: Header: title and close button */}
-                    <View style={galleryStyles.header}>
-                        <Text style={galleryStyles.title}>My Submissions</Text>
-                        <Pressable onPress={onClose} accessibilityLabel="Close gallery" hitSlop={12}>
-                            <Ionicons name="close" size={28} color={colors.text} />
-                        </Pressable>
-                    </View>
-
-                    {/* Step 2: Body: spinner, error, empty message, or the photo grid */}
-                    {body}
-                </SafeAreaView>
-            </SafeAreaProvider>
-        </Modal>
+            {/* Step 2: Body: spinner, error, empty message, or the photo grid */}
+            {body}
+        </SafeAreaView>
     )
 }

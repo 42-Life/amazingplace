@@ -5,6 +5,8 @@
 // Challenges with an entry fee open Stripe's payment sheet before the camera. Paying is
 // only the first half of the lock: the database refuses the submission itself unless the
 // fee has been confirmed, so a user who skips past this screen still gets nowhere.
+//
+// Once a challenge is over the page is view-only: no entering and no voting.
 
 // KEY IMPORTS
 // Hooks
@@ -72,7 +74,7 @@ export default function ChallengeScreen() {
                 if (result) {
                     setChallenge(result);
                 } else {
-                    setErrorMessage('That challenge has ended or no longer exists.');
+                    setErrorMessage('That challenge no longer exists.');
                 }
             }
             catch (err) {
@@ -151,6 +153,7 @@ export default function ChallengeScreen() {
                         key={challenge.id}
                         challengeId={challenge.id}
                         votingClosedMessage={getVotingClosedMessage(challenge)}
+                        isOver={phase === 'closed'}
                         header={(submissionCount, voteCount) => <View style={styles.details}>
                             <Text style={styles.title}>{challenge.title}</Text>
                             {/* What the creator calls this spot. Absent on challenges made before

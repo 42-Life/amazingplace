@@ -1,5 +1,5 @@
 // CHALLENGE LIST
-// The scrolling list of challenges, shared by the Explore tab and the Joined tab.
+// The scrolling list of challenges, shared by the Explore tab, the Joined tab and the Completed page.
 // It also owns the "Sort By..." control and the sheet of sort options.
 //
 // It draws whatever it is given and reports taps back; loading the challenges is each screen's
@@ -40,16 +40,18 @@ type Props<T extends ChallengeListItem> = {
     layout?: 'cards' | 'rows';           // cards for Explore, rows for Joined
     renderDetails?: (challenge: T) => ReactNode;   // extra content under each row's description
 
-    // Sorting
-    sort: ChallengeSort | null;
-    onSortChange: (sort: ChallengeSort | null) => void;
+    hasHeader?: boolean;                 // the screen draws its own header above the list, so no status bar gap is needed
+
+    // Sorting. Leave onSortChange out to hide the "Sort By..." control.
+    sort?: ChallengeSort | null;
+    onSortChange?: (sort: ChallengeSort | null) => void;
 };
 
 
 export default function ChallengeList<T extends ChallengeListItem>(
     {challenges, isLoading, errorMessage, onRetry, searchQuery, hasDateFilter = false,
-        emptyTitle, emptyMessage, layout = 'cards', renderDetails,
-        sort, onSortChange
+        emptyTitle, emptyMessage, layout = 'cards', renderDetails, hasHeader = false,
+        sort = null, onSortChange
     }: Props<T>) {
     const insets = useSafeAreaInsets();   // status bar height
 
@@ -79,7 +81,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
         <View style={styles.fill}>
             <FlatList
                 style={styles.fill}
-                contentContainerStyle={[styles.content, layout === 'rows' && styles.rowsContent, {paddingTop: (layout === 'rows' ? 20 : searchQuery.trim() ? 140 : 80) + insets.top}]}   // card layout leaves room for Explore's floating search controls
+                contentContainerStyle={[styles.content, layout === 'rows' && styles.rowsContent, {paddingTop: (layout === 'rows' ? 20 : searchQuery.trim() ? 140 : 80) + (hasHeader ? 0 : insets.top)}]}   // card layout leaves room for Explore's floating search controls
                 data={challenges}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
@@ -89,7 +91,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
                 //   The control sits inside the list rather than above it, so it scrolls
                 //   away with the content instead of taking up room permanently.
                 ListHeaderComponent={
-                    challenges.length > 0 ? (
+                    onSortChange && challenges.length > 0 ? (
                         <View style={sortStyles.container}>
                             <Pressable
                                 accessibilityRole="button"
@@ -243,7 +245,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
                                     accessibilityRole="button"
                                     accessibilityState={{selected: isSelected}}
                                     onPress={() => {
-                                        onSortChange({
+                                        onSortChange?.({
                                             field: option.field,
                                             direction: option.direction,
                                         });

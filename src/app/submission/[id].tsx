@@ -5,6 +5,7 @@
 // The photo can be pinched to zoom, and double-tapped to vote. Comments load a page at a time,
 // with more fetched as the user nears the bottom, so the list can go on as long as it needs to.
 // The box pinned to the bottom writes a new comment, or edits one of the user's own.
+// Once the challenge is over the page is view-only: no voting, and no writing or changing comments.
 
 // KEY IMPORTS
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -23,7 +24,7 @@ import type {Comment} from '@/constants/types';
 import {createComment, deleteComment, fetchCommentsPage, updateComment} from '@/lib/comments';
 import {fetchSubmissionById, type SubmissionDetail} from '@/lib/photos';
 import {fetchChallengeVotes, removeVote, submitVote, updateVote, type ChallengeVotes} from '@/lib/voting';
-import {getVotingClosedMessage} from '@/utils/challenge-dates';
+import {getChallengePhase, getVotingClosedMessage} from '@/utils/challenge-dates';
 
 // How many comments each trip to the database brings back
 const COMMENTS_PER_PAGE = 20;
@@ -80,6 +81,9 @@ export default function SubmissionScreen() {
     const isVoting = useRef(false);   // blocks a second vote while one is saving
     const voteCount = votes?.counts[id] ?? 0;
     const hasMyVote = votes?.mySubmissionId === id;
+
+    // The challenge has ended, so there's nothing left to do here but look
+    const isOver = submission !== null && getChallengePhase(submission.challengeSchedule) === 'closed';
 
     // KEY HANDLER: DOUBLE TAP THE PHOTO TO VOTE
     //   No vote yet: cast one. Voted for another submission in this challenge: move the vote here.
@@ -247,7 +251,7 @@ export default function SubmissionScreen() {
         <View>
             {isVideo
                 ? <SubmissionVideo videoUrl={submission.imageUrl} width={width} height={mediaHeight} />
-                : <ZoomableImage key={`${width}:${listHeight}`} imageUrl={submission.imageUrl} width={width} height={listHeight} onZoomChange={setIsZoomed} onDoubleTap={castVote} />}
+                : <ZoomableImage key={`${width}:${listHeight}`} imageUrl={submission.imageUrl} width={width} height={listHeight} onZoomChange={setIsZoomed} onDoubleTap={isOver ? undefined : castVote} />}
             {/* "Comments" on the left, the vote count on the right, each set in by the same amount */}
             <View style={styles.headingRow}>
                 <Text style={styles.heading}>Comments</Text>
@@ -257,10 +261,11 @@ export default function SubmissionScreen() {
                     <Pressable
                         style={styles.voteBadge}
                         onPress={takeBackVote}
+                        disabled={isOver}
                         hitSlop={12}
-                        accessibilityRole="button"
+                        accessibilityRole={isOver ? 'text' : 'button'}
                         accessibilityLabel={`${voteCount.toLocaleString()} ${voteCount === 1 ? 'vote' : 'votes'}${hasMyVote ? ', including yours' : ''}`}
-                        accessibilityHint={hasMyVote ? 'Removes your vote' : undefined}
+                        accessibilityHint={hasMyVote && !isOver ? 'Removes your vote' : undefined}
                     >
                         <Text style={styles.voteText}>❤️ {voteCount.toLocaleString()}</Text>
                     </Pressable>
@@ -329,20 +334,27 @@ export default function SubmissionScreen() {
                                 comment={item}
                                 isEditing={editing?.id === item.id}
                                 isDeleting={deletingIds.includes(item.id)}
-                                onEdit={setEditing}
-                                onDelete={confirmDeleteComment}
+                                onEdit={isOver ? undefined : setEditing}
+                                onDelete={isOver ? undefined : confirmDeleteComment}
                             />
                         )}
                     />}
                     </View>
                     {/* 3. Composer: pinned under the list. A new key resets its text box when edit mode changes */}
-                    <CommentComposer
-                        key={editing?.id ?? 'new'}
-                        editing={editing}
-                        onSubmit={submitComment}
-                        onCancelEdit={() => setEditing(null)}
-                        bottomInset={insets.bottom}
-                    />
+                    {/* Once the challenge is over, a note takes its place */}
+                    {isOver ? (
+                        <View style={[styles.closedNote, {paddingBottom: 12 + insets.bottom}]}>
+                            <Text style={styles.message}>This challenge is over, so comments are closed.</Text>
+                        </View>
+                    ) : (
+                        <CommentComposer
+                            key={editing?.id ?? 'new'}
+                            editing={editing}
+                            onSubmit={submitComment}
+                            onCancelEdit={() => setEditing(null)}
+                            bottomInset={insets.bottom}
+                        />
+                    )}
                     </KeyboardAvoidingView>
                 )}
             </SafeAreaView>
@@ -364,6 +376,7 @@ const styles = StyleSheet.create({
     voteText: {fontSize: 13, fontWeight: '600', color: '#FFFFFF'},
     status: {alignItems: 'center', paddingVertical: 16, gap: 8},
     message: {color: theme.colors.inactive, fontSize: 15},
+    closedNote: {alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.tabBarBorder},
     retry: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 16},
     link: {color: theme.colors.active, fontSize: 16, fontWeight: '600'},
 });

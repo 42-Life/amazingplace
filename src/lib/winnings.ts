@@ -10,6 +10,9 @@
 
 // KEY IMPORTS
 import {supabase} from '@/lib/supabase';
+import {fetchMyAccount} from '@/lib/accounts';
+import {fetchSubmissionStatsRows, type SubmissionStatsRow} from '@/lib/photos';
+import {fetchChallengeVotes} from '@/lib/voting';
 import type {Winning} from '@/constants/types';
 
 
@@ -62,4 +65,38 @@ export async function fetchMyWinnings(): Promise<Winning[]> {
         status: row.status === 'paid' ? 'paid' : 'pending',
         awardedAt: row.awarded_at,
     }));
+}
+
+
+// VICTORY
+// Everything the victory page shows about one challenge this user won
+export type Victory = {
+    winning: Winning
+    submission: SubmissionStatsRow | null   // the entry they won with (null if it has since been deleted)
+    participantCount: number                // different accounts that submitted
+    voteCount: number                       // votes for their entry
+};
+
+// FETCH ONE VICTORY
+// Returns null if this user hasn't won that challenge.
+export async function fetchVictory(challengeId: string): Promise<Victory | null> {
+    // STEP 1: Load the prize, every entry and every vote together
+    const [winnings, account, submissions, votes] = await Promise.all([
+        fetchMyWinnings(),
+        fetchMyAccount(),
+        fetchSubmissionStatsRows(challengeId),
+        fetchChallengeVotes(challengeId),
+    ]);
+
+    // STEP 2: Pick out this user's prize and entry (each account gets one entry per challenge)
+    const winning = winnings.find((item) => item.challengeId === challengeId);
+    if (!winning) return null;
+    const submission = submissions.find((row) => row.accountId === account?.id) ?? null;
+
+    return {
+        winning,
+        submission,
+        participantCount: new Set(submissions.map((row) => row.accountId)).size,
+        voteCount: submission ? votes.counts[submission.id] ?? 0 : 0,
+    };
 }

@@ -1,7 +1,7 @@
 // CHALLENGES
 // Reading, creating, editing and deleting challenges.
 //   - fetchChallenges / fetchChallengeById: what everyone sees on the map and challenge pages
-//   - fetchParticipatingChallenges: the Joined tab
+//   - fetchParticipatingChallenges: the Joined tab; fetchCompletedChallenges: the Completed page
 //   - fetchCreatedChallenges and below: the creator's own challenges (dashboard, stats, edit form)
 //   - createChallenge: the New Challenge form
 // Every rule checked here is checked again by the database (constraints, row level security and
@@ -80,8 +80,8 @@ export async function fetchChallenges(): Promise<ChallengeLocation[]> {
 }
 
 
-// PARTICIPATING CHALLENGES (the Joined tab)
-// Challenges this user has submitted a photo to, excluding ones whose voting has closed.
+// CHALLENGES THIS USER HAS JOINED
+// Joined means they submitted a photo or video to it.
 // Querying challenges keeps each challenge in the list once, even with multiple submissions.
 export type ParticipatingChallenge = {
     id: string;
@@ -94,7 +94,17 @@ export type ParticipatingChallenge = {
     votingEndAt: string;    // last day of voting
 };
 
-export async function fetchParticipatingChallenges(): Promise<ParticipatingChallenge[]> {
+// The Joined tab: challenges still open for entries or votes, sorted by title.
+export function fetchParticipatingChallenges(): Promise<ParticipatingChallenge[]> {
+    return fetchJoinedChallenges(false);
+}
+
+// The Completed page: challenges whose voting has closed, most recently ended first.
+export function fetchCompletedChallenges(): Promise<ParticipatingChallenge[]> {
+    return fetchJoinedChallenges(true);
+}
+
+async function fetchJoinedChallenges(hasEnded: boolean): Promise<ParticipatingChallenge[]> {
     const account = await fetchMyAccount();
     if (!account) return [];
 
@@ -104,11 +114,15 @@ export async function fetchParticipatingChallenges(): Promise<ParticipatingChall
     //   .eq on submissions.account_id  only their submissions count, not everyone's
     //   order + limit on referencedTable  sort each challenge's own submissions oldest first and
     //                      keep just the first, whose created_at is when they joined
-    const {data, error} = await supabase
+    const joined = supabase
         .from('challenges')
         .select('id, title, description, tags, start_at, end_at, voting_end_at, submissions!inner(account_id, created_at)')
-        .eq('submissions.account_id', account.id)
-        .gte('voting_end_at', getChallengeDate())
+        .eq('submissions.account_id', account.id);
+    const today = getChallengeDate();
+    const matching = hasEnded
+        ? joined.lt('voting_end_at', today).order('voting_end_at', {ascending: false})
+        : joined.gte('voting_end_at', today);
+    const {data, error} = await matching
         .order('title')
         .order('created_at', {referencedTable: 'submissions', ascending: true})
         .limit(1, {referencedTable: 'submissions'});
@@ -128,7 +142,7 @@ export async function fetchParticipatingChallenges(): Promise<ParticipatingChall
 
 
 // FETCH ONE CHALLENGE
-// Gets a single challenge by its id (used by the individual challenge page).
+// Gets a single challenge by its id (used by the individual challenge page), including ones that have ended.
 // Returns null if no challenge has that id, e.g. it was deleted while the app was open.
 export async function fetchChallengeById(id: string): Promise<ChallengeLocation | null> {
     // STEP 1: Ask the database for the one row with this id
@@ -137,7 +151,6 @@ export async function fetchChallengeById(id: string): Promise<ChallengeLocation 
         .from('challenges')
         .select(CHALLENGE_FIELDS)
         .eq('id', id)
-        .gte('voting_end_at', getChallengeDate())
         .maybeSingle();
 
     // STEP 2: Stop here if the request failed

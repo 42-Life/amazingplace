@@ -10,7 +10,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View} from 'react-native';
 import {CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType} from 'expo-camera';
 import {useVideoPlayer, VideoView, type VideoPlayer} from 'expo-video';
-import {useFocusEffect} from 'expo-router';
+import {router, useFocusEffect} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 // Internal imports
 import {photoCaptureStyles as styles} from '@/constants/styles';
@@ -18,7 +18,6 @@ import type {ChallengeLocation, PhotoLocation} from '@/constants/types';
 import {SubmissionError, uploadSubmission} from '@/lib/photos';
 import {useLiveLocation} from '@/hooks/use-live-location';
 import {formatDuration, getRecordedDurationMs, MAX_RECORDING_BYTES, MAX_VIDEO_DURATION_S} from '@/utils/media';
-import SubmissionsGallery from '@/components/capture/SubmissionsGallery';
 import RoundButton from '@/components/capture/ButtonRound';
 import TextButton from '@/components/capture/ButtonWithText';
 
@@ -62,7 +61,6 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
 
     // Submission state
     const [isUploading, setIsUploading] = useState(false);         // true while a video is uploading; blocks double submits
-    const [isGalleryOpen, setIsGalleryOpen] = useState(false);     // true while the "My submissions" gallery is showing
 
     // Turn the camera off while another screen covers this one
     //   (unmounting the camera also stops any recording in progress)
@@ -148,10 +146,7 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
         setRecording(null);
     }
     function openGallery() {
-        setIsGalleryOpen(true);
-    }
-    function closeGallery() {
-        setIsGalleryOpen(false);
+        router.push('/my-submissions');
     }
     function handleCameraReady() {
         setIsCameraReady(true);
@@ -319,9 +314,6 @@ export default function ChallengeVideoCamera({challenge, onClose, onSubmitted, i
                 {/* Empty space the size of a round button, so the record button stays centred */}
                 <View style={{width: 52, height: 52}} />
             </View>
-
-            {/* GALLERY POPUP (hidden until the gallery button is pressed) */}
-            <SubmissionsGallery visible={isGalleryOpen} onClose={closeGallery} />
         </View>
     )
 }

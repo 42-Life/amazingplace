@@ -15,11 +15,12 @@ type Props = {
     challengeId: string;
     // Why votes can't be cast right now (e.g. "Voting opens on Dec 8, 2026, after entries close."), or null while voting is open
     votingClosedMessage: string | null;
+    isOver: boolean;   // the challenge has ended for good, so double taps don't vote
     // voteCount is null while loading or if the votes couldn't be loaded
     header: (submissionCount: number | null, voteCount: number | null) => ReactElement;
 };
 
-export default function ChallengeSubmissionsGrid({challengeId, votingClosedMessage, header}: Props) {
+export default function ChallengeSubmissionsGrid({challengeId, votingClosedMessage, isOver, header}: Props) {
     const [photos, setPhotos] = useState<SubmissionPhoto[]>([]);
     const [submissionCount, setSubmissionCount] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
@@ -105,7 +106,7 @@ export default function ChallengeSubmissionsGrid({challengeId, votingClosedMessa
                 photos={photos}
                 // A tap opens the submission's own page: the photo or video, with its comments
                 onPhotoPress={(photo: GridPhoto) => router.push(`/submission/${photo.id}`)}
-                onPhotoDoublePress={vote}
+                onPhotoDoublePress={isOver ? undefined : vote}
                 voteCounts={votes?.counts}
                 refreshing={loading}
                 onRefresh={refresh}

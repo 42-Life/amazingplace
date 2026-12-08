@@ -9,13 +9,12 @@ import {useCallback, useRef, useState} from 'react';
 // React and Expo functions and components
 import {ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, Text, View} from 'react-native';
 import {CameraView, useCameraPermissions, type CameraType} from 'expo-camera';
-import {useFocusEffect} from 'expo-router';
+import {router, useFocusEffect} from 'expo-router';
 // Internal imports
 import {photoCaptureStyles} from '@/constants/styles'
 import type {ChallengeLocation, PhotoLocation} from '@/constants/types';
 import {SubmissionError, uploadSubmission} from '@/lib/photos';
 import {useLiveLocation} from '@/hooks/use-live-location';
-import SubmissionsGallery from '@/components/capture/SubmissionsGallery';
 import RoundButton from '@/components/capture/ButtonRound';
 import TextButton from '@/components/capture/ButtonWithText';
 
@@ -44,7 +43,6 @@ export default function ChallengeCamera({challenge, onClose, onSubmitted, isRepl
 
     // Submission state
     const [isUploading, setIsUploading] = useState(false);                   // true while a photo is uploading; blocks double submits
-    const [isGalleryOpen, setIsGalleryOpen] = useState(false);               // true while the "My Photos" gallery is showing
 
     // Determine when to turn off and on camera
     const [isFocused, setIsFocused] = useState(true);               // true when the challenge screen is visible
@@ -85,8 +83,8 @@ export default function ChallengeCamera({challenge, onClose, onSubmitted, isRepl
         setPhotoLocation(null);
     }
 
-    // Opens the gallery of photos this user has submitted (see src/components/capture/SubmissionsGallery.tsx)
-    const handleViewGallery = () => setIsGalleryOpen(true);
+    // Opens the gallery of photos this user has submitted (see src/app/my-submissions.tsx)
+    const handleViewGallery = () => router.push('/my-submissions');
 
     // KEY HANDLER: SUBMIT TO THIS CHALLENGE
     // Uploads the photo and enters it into the challenge this camera was opened from
@@ -199,9 +197,6 @@ export default function ChallengeCamera({challenge, onClose, onSubmitted, isRepl
                 {/* Empty space the size of a round button, so the shutter stays centred */}
                 <View style={{width: 52, height: 52}} />
             </View>
-
-            {/* GALLERY POPUP (hidden until the gallery button is pressed) */}
-            <SubmissionsGallery visible={isGalleryOpen} onClose={() => setIsGalleryOpen(false)} />
         </View>
     )
 }
