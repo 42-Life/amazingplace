@@ -119,7 +119,12 @@ export const challengeFilterStyles = StyleSheet.create({
     radio: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6},
     radioText: {fontSize: 15, color: colors.text},
 
-    switchRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44},
+    // switchRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44},
+    switchRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        minHeight: 52, paddingHorizontal: 14, borderRadius: 10,
+        borderWidth: 1, borderColor: theme.colors.tabBarBorder,
+    },
     switchLabel: {flex: 1, fontSize: 15, color: colors.text},
     sliderEnds: {flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 8},
     priceSummary: {fontSize: 15, fontWeight: '600', color: colors.text},

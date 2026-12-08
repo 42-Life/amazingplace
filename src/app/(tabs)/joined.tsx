@@ -15,7 +15,7 @@ import {challengeListStyles as styles} from '@/constants/styles';
 import type {ChallengeSort, PhotoLocation} from '@/constants/types';
 import {applyChallengeFilters, countActiveFilters, NO_FILTERS, type ChallengeFilters} from '@/lib/challenge-filters';
 import {getPhaseSectionTitle, groupByPhase} from '@/lib/challenge-sections';
-import {sortChallenges} from '@/lib/challenge-sort';
+import {JOINED_SORT_OPTIONS, sortChallenges} from '@/lib/challenge-sort';
 import {fetchParticipatingChallenges, type ParticipatingChallenge} from '@/lib/challenges';
 import {describeChallengePhase} from '@/utils/challenge-dates';
 
@@ -104,6 +104,7 @@ function ParticipatingChallengeList({onRetry}: {onRetry: () => void}) {
                 searchQuery=""
                 sort={sort}
                 onSortChange={setSort}
+                sortOptions={JOINED_SORT_OPTIONS}
                 onFilterPress={() => setFiltersVisible(true)}
                 activeFilterCount={activeFilterCount}
                 emptyTitle={hasActiveFilters ? 'No matching challenges' : 'No participating challenges yet'}

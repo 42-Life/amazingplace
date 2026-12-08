@@ -139,10 +139,13 @@ export type ChallengeTagPickerProps = {
 // The fields that challenges can be sorted by
 export type ChallengeSortField =
     // | 'added'
-    // TODO: uncomment added once ChallengeLocation type & Supabase is updated to have a created_at field. Then implement sort by newest/oldest
-    | 'ending'
+    | 'ending'  // when entries close
     | 'duration'
-    | 'price';
+    | 'price'
+    | 'voting_end' // when voting ends
+    | 'status'
+    | 'start'
+;
 
 // The selected sorting field and direction
 export type ChallengeSort = {

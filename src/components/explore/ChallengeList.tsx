@@ -13,7 +13,7 @@ import {ActivityIndicator, FlatList, Pressable, Text, View, Modal} from 'react-n
 import {Ionicons} from '@expo/vector-icons';
 import {router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import type {ChallengeLocation, ChallengeSort} from '@/constants/types';
+import type {ChallengeLocation, ChallengeSort, ChallengeSortOption} from '@/constants/types';
 import {challengeListStyles as styles, sortStyles} from '@/constants/styles';
 import {theme} from '@/constants/theme';
 import type {ReactNode} from 'react';
@@ -50,6 +50,7 @@ type Props<T extends ChallengeListItem> = {
     // Sorting. Leave onSortChange out to hide the "Sort By..." control.
     sort?: ChallengeSort | null;
     onSortChange?: (sort: ChallengeSort | null) => void;
+    sortOptions?: ChallengeSortOption[]; // determines which sorts are displayed on different pages. Default is the set of sorts on Explore
 
     // Filtering. Leave onFilterPress out to hide the "Filter By..." button (Explore has its own).
     onFilterPress?: () => void;
