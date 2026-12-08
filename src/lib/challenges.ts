@@ -83,16 +83,8 @@ export async function fetchChallenges(): Promise<ChallengeLocation[]> {
 // CHALLENGES THIS USER HAS JOINED
 // Joined means they submitted a photo or video to it.
 // Querying challenges keeps each challenge in the list once, even with multiple submissions.
-export type ParticipatingChallenge = {
-    id: string;
-    title: string;
-    description: string;
-    tags: ChallengeTagId[];
-    joinedAt: string;
-    startAt: string;
-    endAt: string;          // last day of entries
-    votingEndAt: string;    // last day of voting
-};
+// A whole challenge, so the Joined tab can filter and sort it like Explore does, plus when they joined.
+export type ParticipatingChallenge = ChallengeLocation & {joinedAt: string};
 
 // The Joined tab: challenges still open for entries or votes, sorted by title.
 export function fetchParticipatingChallenges(): Promise<ParticipatingChallenge[]> {
@@ -116,7 +108,7 @@ async function fetchJoinedChallenges(hasEnded: boolean): Promise<ParticipatingCh
     //                      keep just the first, whose created_at is when they joined
     const joined = supabase
         .from('challenges')
-        .select('id, title, description, tags, start_at, end_at, voting_end_at, submissions!inner(account_id, created_at)')
+        .select(`${CHALLENGE_FIELDS}, submissions!inner(account_id, created_at)`)
         .eq('submissions.account_id', account.id);
     const today = getChallengeDate();
     const matching = hasEnded
@@ -128,15 +120,11 @@ async function fetchJoinedChallenges(hasEnded: boolean): Promise<ParticipatingCh
         .limit(1, {referencedTable: 'submissions'});
 
     if (error) throw error;
-    return (data ?? []).map((challenge) => ({
-        id: challenge.id,
-        title: challenge.title,
+    return (data ?? []).map(({submissions, ...challenge}) => ({
+        ...challenge,
         description: challenge.description ?? '',
         tags: normalizeChallengeTags(challenge.tags),
-        joinedAt: challenge.submissions[0].created_at,   // safe: the inner join guarantees at least one
-        startAt: challenge.start_at,
-        endAt: challenge.end_at,
-        votingEndAt: challenge.voting_end_at,
+        joinedAt: submissions[0].created_at,   // safe: the inner join guarantees at least one
     }));
 }
 

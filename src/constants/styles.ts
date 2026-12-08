@@ -79,6 +79,7 @@ export const challengeListStyles = StyleSheet.create({
     // Title with the row layout's arrow beside it; the title wraps before reaching the arrow
     titleRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
     titleText: {flex: 1},
+    sectionTitle: {fontSize: 13, fontWeight: '700', color: colors.inactive, textTransform: 'uppercase', letterSpacing: 0.5, paddingTop: 20},
     separator: {height: StyleSheet.hairlineWidth, backgroundColor: colors.inactive},
     title: {fontSize: 18, fontWeight: '700', color: colors.text},
     description: {fontSize: 15, lineHeight: 22, color: colors.inactive},
@@ -692,10 +693,14 @@ export const userLocationMarkerStyles = {
 
 //  Sorting styling
 export const sortStyles = StyleSheet.create({
+    // One row of equally wide buttons: sort and filter at 50% each, or sort alone at full width
     container: {
         marginBottom: 12,
+        flexDirection: 'row',
+        gap: 8,
     },
     dropdown: {
+        flex: 1,
         minHeight: 48,
         paddingHorizontal: 14,
         borderRadius: 10,

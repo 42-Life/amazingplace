@@ -1,34 +1,11 @@
-// SEARCH AND DATE FILTER
+// SEARCH
 // searchChallengesByName: the Explore search bar, which asks the database.
-// filterChallengesByStartDate: the date part of the filters, applied on the phone (see challenge-filters.ts).
+// The filters are separate, and applied on the phone (see challenge-filters.ts).
 
 import type {ChallengeLocation} from '@/constants/types';
 import {supabase} from '@/lib/supabase';
 import {CHALLENGE_FIELDS} from '@/lib/challenges';
-import {getChallengeDate, isValidChallengeDate} from '@/utils/challenge-dates';
-
-// The start date range, as YYYY-MM-DD. '' on either end means no limit on that side.
-export type ChallengeStartDateFilter = {from: string; through: string};
-
-// Filter start_at by calendar date, including both ends of the range.
-export function filterChallengesByStartDate(
-    challenges: ChallengeLocation[],
-    {from, through}: ChallengeStartDateFilter,
-): ChallengeLocation[] {
-    if (!from && !through) return challenges;
-    return challenges.filter((challenge) => {
-        if (!challenge.start_at) return false;
-        let date = challenge.start_at;
-        // Date-only values must not shift to the previous day in time zones west of UTC.
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-            const startedAt = new Date(date);
-            if (Number.isNaN(startedAt.getTime())) return false;
-            date = getChallengeDate(startedAt);
-        }
-        if (!isValidChallengeDate(date)) return false;
-        return (!from || date >= from) && (!through || date <= through);
-    });
-}
+import {getChallengeDate} from '@/utils/challenge-dates';
 
 // Only challenges whose voting has not closed are included.
 // Matches part of a title or all stemmed search words in a description, ignoring case.

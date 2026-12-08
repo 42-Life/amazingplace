@@ -1,6 +1,7 @@
 // CHALLENGE LIST
 // The scrolling list of challenges, shared by the Explore tab, the Joined tab and the Completed page.
-// It also owns the "Sort By..." control and the sheet of sort options.
+// It also owns the "Sort By..." control and the sheet of sort options, and can show a "Filter By..."
+// button next to it. The actual sorting and filtering are the screen's job.
 //
 // It draws whatever it is given and reports taps back; loading the challenges is each screen's
 // own job. That is why isLoading and errorMessage are passed in rather than fetched here, and
@@ -40,23 +41,35 @@ type Props<T extends ChallengeListItem> = {
     layout?: 'cards' | 'rows';           // cards for Explore, rows for Joined
     renderDetails?: (challenge: T) => ReactNode;   // extra content under each row's description
 
+    // The heading a challenge goes under, e.g. "Voting phase". Leave out for one plain list.
+    //   The challenges must already be in section order: a heading is drawn wherever it changes.
+    getSectionTitle?: (challenge: T) => string;
+
     hasHeader?: boolean;                 // the screen draws its own header above the list, so no status bar gap is needed
 
     // Sorting. Leave onSortChange out to hide the "Sort By..." control.
     sort?: ChallengeSort | null;
     onSortChange?: (sort: ChallengeSort | null) => void;
+
+    // Filtering. Leave onFilterPress out to hide the "Filter By..." button (Explore has its own).
+    onFilterPress?: () => void;
+    activeFilterCount?: number;          // shown on the button
 };
 
 
 export default function ChallengeList<T extends ChallengeListItem>(
     {challenges, isLoading, errorMessage, onRetry, searchQuery, hasDateFilter = false,
-        emptyTitle, emptyMessage, layout = 'cards', renderDetails, hasHeader = false,
-        sort = null, onSortChange
+        emptyTitle, emptyMessage, layout = 'cards', renderDetails, getSectionTitle, hasHeader = false,
+        sort = null, onSortChange, onFilterPress, activeFilterCount = 0
     }: Props<T>) {
     const insets = useSafeAreaInsets();   // status bar height
 
     // Controls whether the sort options are visible.
     const [sortVisible, setSortVisible] = useState(false);
+
+    // Whether the sort and filter buttons show. Not on an empty list, unless filters are what emptied
+    // it: then the filter button has to stay, or there'd be no way to turn them off.
+    const showControls = !!onSortChange && (challenges.length > 0 || activeFilterCount > 0);
 
     // STILL LOADING: a spinner on its own
     if (isLoading) {
@@ -91,7 +104,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
                 //   The control sits inside the list rather than above it, so it scrolls
                 //   away with the content instead of taking up room permanently.
                 ListHeaderComponent={
-                    onSortChange && challenges.length > 0 ? (
+                    showControls ? (
                         <View style={sortStyles.container}>
                             <Pressable
                                 accessibilityRole="button"
@@ -108,12 +121,15 @@ export default function ChallengeList<T extends ChallengeListItem>(
                                         sortStyles.dropdownText,
                                         sort && sortStyles.activeText,
                                     ]}
-                                    numberOfLines={1}
+                                    // Half as wide next to the filter button, so a long choice wraps instead of being cut off
+                                    numberOfLines={onFilterPress ? 2 : 1}
+                                    adjustsFontSizeToFit={!!onFilterPress}
+                                    minimumFontScale={0.8}
                                 >
                                     {sort ? sortTitle(sort) : 'Sort By...'}
                                 </Text>
 
-                                {/* Once a sort is chosen the arrow becomes an ✕ that clears it.
+                                {/* Once a sort is chosen the icon becomes an ✕ that clears it.
                                     stopPropagation keeps that tap from also reaching the button
                                     underneath, which would reopen the sheet we just acted on. */}
                                 {sort ? (
@@ -123,7 +139,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
                                         hitSlop={10}
                                         onPress={(event) => {
                                             event.stopPropagation();
-                                            onSortChange(null);
+                                            onSortChange?.(null);
                                         }}
                                     >
                                         <Ionicons
@@ -134,15 +150,34 @@ export default function ChallengeList<T extends ChallengeListItem>(
                                     </Pressable>
                                 ) : (
                                     <Ionicons
-                                        name="chevron-forward"
+                                        name="swap-vertical"
                                         size={20}
                                         color={theme.colors.inactive}
                                     />
                                 )}
                             </Pressable>
+
+                            {/* Filter: opens the screen's filter sheet */}
+                            {onFilterPress && (
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={activeFilterCount > 0 ? `Filters, ${activeFilterCount} applied` : 'Filter By'}
+                                    onPress={onFilterPress}
+                                    style={({pressed}) => [sortStyles.dropdown, pressed && styles.pressed]}
+                                >
+                                    <Text style={[sortStyles.dropdownText, activeFilterCount > 0 && sortStyles.activeText]} numberOfLines={1}>
+                                        {activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filter By...'}
+                                    </Text>
+                                    <Ionicons
+                                        name={activeFilterCount > 0 ? 'funnel' : 'funnel-outline'}
+                                        size={20}
+                                        color={activeFilterCount > 0 ? theme.colors.text : theme.colors.inactive}
+                                    />
+                                </Pressable>
+                            )}
                         </View>
                     ):
-                        <></> // if no challenges, show nothing for the sort
+                        <></> // if no challenges, show nothing for the sort and filter
                 }
                 // Rows: one more divider under the last challenge, so every challenge has one below it
                 ListFooterComponent={layout === 'rows' && challenges.length > 0 ? <View style={styles.separator} /> : undefined}
@@ -161,47 +196,58 @@ export default function ChallengeList<T extends ChallengeListItem>(
                 }
                 // ONE CHALLENGE
                 // Tapping anywhere on it opens that challenge's page.
-                renderItem={({item: challenge}) => (
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`View challenge: ${challenge.title}`}
-                        onPress={() => router.push({pathname: '/challenge/[id]', params: {id: challenge.id}})}
-                        style={({pressed}) => [layout === 'rows' ? styles.row : styles.card, pressed && styles.pressed]}
-                    >
-                        {/* Title & Description */}
-                        <View style={styles.cardBody}>
-                            {/* Rows show the arrow on the title line; cards show it centered on the right (below) */}
-                            <View style={styles.titleRow}>
-                                <Text style={[styles.title, styles.titleText]}>{challenge.title}</Text>
-                                {layout === 'rows' && <Ionicons name="chevron-forward" size={22} color={theme.colors.inactive} />}
-                            </View>
-                            {/* Cut off after a couple of lines, so one long description
-                                can't push every other challenge off the screen */}
-                            <Text style={styles.description} numberOfLines={layout === 'rows' ? 2 : 3} ellipsizeMode="tail">{challenge.description}</Text>
+                renderItem={({item: challenge, index}) => {
+                    // First challenge in its section? Then the section's heading goes above it.
+                    const sectionTitle = getSectionTitle?.(challenge);
+                    const startsSection = index === 0 || sectionTitle !== getSectionTitle?.(challenges[index - 1]);
 
-                            {/* Anything extra the screen wants here, e.g. the Joined tab's
-                                "Joined on" line. Screens that pass nothing get nothing. */}
-                            {renderDetails?.(challenge)}
+                    return (
+                        <>
+                            {sectionTitle && startsSection && (
+                                <Text style={styles.sectionTitle} accessibilityRole="header">{sectionTitle}</Text>
+                            )}
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`View challenge: ${challenge.title}`}
+                                onPress={() => router.push({pathname: '/challenge/[id]', params: {id: challenge.id}})}
+                                style={({pressed}) => [layout === 'rows' ? styles.row : styles.card, pressed && styles.pressed]}
+                            >
+                                {/* Title & Description */}
+                                <View style={styles.cardBody}>
+                                    {/* Rows show the arrow on the title line; cards show it centered on the right (below) */}
+                                    <View style={styles.titleRow}>
+                                        <Text style={[styles.title, styles.titleText]}>{challenge.title}</Text>
+                                        {layout === 'rows' && <Ionicons name="chevron-forward" size={22} color={theme.colors.inactive} />}
+                                    </View>
+                                    {/* Cut off after a couple of lines, so one long description
+                                        can't push every other challenge off the screen */}
+                                    <Text style={styles.description} numberOfLines={layout === 'rows' ? 2 : 3} ellipsizeMode="tail">{challenge.description}</Text>
 
-                            {/* Challenge tags */}
-                            <ChallengeTagPills
-                                tags={challenge.tags}
-                                compact
-                            />
-                        </View>
+                                    {/* Anything extra the screen wants here, e.g. the Joined tab's
+                                        "Joined on" line. Screens that pass nothing get nothing. */}
+                                    {renderDetails?.(challenge)}
 
-                        {/* Cards put the arrow here instead, centred against the whole card */}
-                        {layout === 'cards' && <Ionicons name="chevron-forward" size={22} color={theme.colors.inactive} />}
-                    </Pressable>
-                )}
+                                    {/* Challenge tags */}
+                                    <ChallengeTagPills
+                                        tags={challenge.tags}
+                                        compact
+                                    />
+                                </View>
+
+                                {/* Cards put the arrow here instead, centred against the whole card */}
+                                {layout === 'cards' && <Ionicons name="chevron-forward" size={22} color={theme.colors.inactive} />}
+                            </Pressable>
+                        </>
+                    );
+                }}
             />
 
             {/* THE SORT SHEET
-                Opened by the control above. The challenges.length check closes it on its own if
-                the list empties while it is open, so it can't be left floating over nothing.
+                Opened by the control above. The showControls check closes it on its own if
+                the control disappears while it is open, so it can't be left floating over nothing.
                 onRequestClose handles Android's back button. */}
             <Modal
-                visible={sortVisible && challenges.length > 0}
+                visible={sortVisible && showControls}
                 transparent
                 animationType="fade"
                 onRequestClose={() => setSortVisible(false)}

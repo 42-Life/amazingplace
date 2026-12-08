@@ -86,6 +86,48 @@ export function getVotingStartDate(challenge: Pick<ChallengeSchedule, 'end_at'>)
     return addDays(challenge.end_at, 1);
 }
 
+// DATE FILTER
+// The dates picked in the filter sheet, as YYYY-MM-DD. '' means no limit.
+export type ChallengeDateFilter = {
+    submissionsBegin: string;   // submissions open on or after this day
+    submissionsEnd: string;     // ...and close on or before this one
+    votingBegins: string;       // voting opens on or after this day
+    votingEnds: string;         // ...and closes on or before this one
+};
+
+// Does a challenge fit inside every date picked?
+export function matchesDateFilter(challenge: ChallengeSchedule, filter: ChallengeDateFilter): boolean {
+    return (!filter.submissionsBegin || challenge.start_at >= filter.submissionsBegin)
+        && (!filter.submissionsEnd || challenge.end_at <= filter.submissionsEnd)
+        && (!filter.votingBegins || getVotingStartDate(challenge) >= filter.votingBegins)
+        && (!filter.votingEnds || challenge.voting_end_at <= filter.votingEnds);
+}
+
+// Why no challenge could ever fit these dates, written for the filter sheet. null if one could.
+export function getDateFilterError({submissionsBegin, submissionsEnd, votingBegins, votingEnds}: ChallengeDateFilter): string | null {
+    // Step 1: Each one must be a real day (the web version lets people type them)
+    const dates = [submissionsBegin, submissionsEnd, votingBegins, votingEnds];
+    if (dates.some((date) => date && !isValidChallengeDate(date))) {
+        return 'Select valid dates.';
+    }
+    // Step 2: Neither period can end before it begins
+    if (submissionsBegin && submissionsEnd && submissionsBegin > submissionsEnd) {
+        return 'Submissions must begin on or before the day they end.';
+    }
+    if (votingBegins && votingEnds && votingBegins > votingEnds) {
+        return 'Voting must begin on or before the day it ends.';
+    }
+    // Step 3: Voting always opens the day after submissions close, so it can't begin later than that...
+    if (submissionsEnd && votingBegins && votingBegins > addDays(submissionsEnd, 1)) {
+        return 'Voting begins the day after submissions end, so no challenge fits those dates.';
+    }
+    //   ...or be over before submissions have begun
+    if (submissionsBegin && votingEnds && votingEnds <= submissionsBegin) {
+        return 'Voting must end after submissions begin.';
+    }
+    return null;
+}
+
 // Why the user can't vote right now, written for an alert. null while voting is open.
 export function getVotingClosedMessage(challenge: ChallengeSchedule, today = getChallengeDate()): string | null {
     // Step 1: Work out the phase

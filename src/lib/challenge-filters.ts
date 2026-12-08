@@ -1,19 +1,19 @@
 // CHALLENGE FILTERS
-// The Explore tab's filters (dates, photo/video, categories, price and distance), and the one
-// function that applies them all: applyChallengeFilters. The map and the list both show its
+// The Explore and Joined tabs' filters (dates, photo/video, categories, price and distance), and the one
+// function that applies them all: applyChallengeFilters. Explore's map and list both show its
 // result, so they always agree on which challenges match.
 // Filtering happens on the phone, on the challenges already loaded, so changing a filter is
 // instant and needs no new request.
 
 import type { ChallengeLocation, MediaType, ChallengeTagId } from '@/constants/types';
-import { filterChallengesByStartDate, type ChallengeStartDateFilter } from '@/lib/filter';
+import { matchesDateFilter, type ChallengeDateFilter } from '@/utils/challenge-dates';
 
 // 'any' means no photo/video filter
 export type MediaTypeFilter = 'any' | MediaType;
 
-// Every filter setting. from/through (the start date range) come from ChallengeStartDateFilter in filter.ts.
+// Every filter setting. The submission and voting dates come from ChallengeDateFilter in challenge-dates.ts.
 
-export type ChallengeFilters = ChallengeStartDateFilter & {
+export type ChallengeFilters = ChallengeDateFilter & {
     mediaType: MediaTypeFilter;
     maxDistanceMiles: number | null;
     tags: ChallengeTagId[];
@@ -24,8 +24,10 @@ export type ChallengeFilters = ChallengeStartDateFilter & {
 
 // Everything switched off: what the screen starts with, and what "Reset filters" goes back to
 export const NO_FILTERS: ChallengeFilters = {
-    from: '',
-    through: '',
+    submissionsBegin: '',
+    submissionsEnd: '',
+    votingBegins: '',
+    votingEnds: '',
     mediaType: 'any',
     maxDistanceMiles: null,
     tags: [],
@@ -97,10 +99,10 @@ function hasPriceFilter(f: Pick<ChallengeFilters, 'freeOnly' | 'minPriceCents' |
 
 // PRICE FILTER
 // Keeps challenges whose entry fee fits: free ones only, or between the lowest and highest price chosen.
-export function filterChallengesByPrice(
-    challenges: ChallengeLocation[],
+export function filterChallengesByPrice<T extends ChallengeLocation>(
+    challenges: T[],
     filters: Pick<ChallengeFilters, 'freeOnly' | 'minPriceCents' | 'maxPriceCents'>,
-): ChallengeLocation[] {
+): T[] {
     if (!hasPriceFilter(filters)) return challenges;
     return challenges.filter((challenge) => {
         const price = Number(challenge.price_cents ?? 0);
@@ -124,10 +126,11 @@ export function distanceMeters(a: Point, b: Point): number {
     return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-// Number of filter groups in use (the date range counts as one, and so does the price)
+// Number of filter groups in use (the submission dates count as one, and so do the voting dates and the price)
 export function countActiveFilters(f: ChallengeFilters): number {
     return (
-        (f.from || f.through ? 1 : 0) +
+        (f.submissionsBegin || f.submissionsEnd ? 1 : 0) +
+        (f.votingBegins || f.votingEnds ? 1 : 0) +
         (f.mediaType !== 'any' ? 1 : 0) +
         (f.maxDistanceMiles !== null ? 1 : 0) +
         (f.tags.length > 0 ? 1 : 0) +
@@ -138,14 +141,15 @@ export function countActiveFilters(f: ChallengeFilters): number {
 // APPLY EVERY FILTER
 // Returns the challenges that pass all of them (a challenge must match every filter that's on).
 // Order is kept, except that a distance filter sorts the result nearest first.
+// T is whatever kind of challenge the screen holds (the Joined tab's have extra fields), so it gets the same kind back.
 // userCoordinate is null until the phone knows where it is; distance filtering is skipped until then.
-export function applyChallengeFilters(
-    challenges: ChallengeLocation[],
+export function applyChallengeFilters<T extends ChallengeLocation>(
+    challenges: T[],
     filters: ChallengeFilters,
     userCoordinate: Point | null,
-): ChallengeLocation[] {
+): T[] {
     // STEP 1: Date filtering
-    let result = filterChallengesByStartDate(challenges, filters);
+    let result = challenges.filter((challenge) => matchesDateFilter(challenge, filters));
 
     // STEP 2: Category filtering. A challenge matches if it has at least one of the selected categories.
     if (filters.tags.length > 0) {
