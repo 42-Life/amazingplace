@@ -3,9 +3,8 @@
 // Every other table links to accounts.id, not to the auth user's id.
 
 // KEY IMPORTS
+import { Account, AccountStats } from "@/constants/types";
 import { supabase } from '@/lib/supabase';
-import {Account} from "@/constants/types";
-
 
 // SIGN UP
 // Creates the login. A database trigger then creates the matching accounts row
@@ -94,4 +93,19 @@ export async function updatePassword(password: string): Promise<void> {
     if (password.length < 6) throw new Error('Password must be at least 6 characters.');
     const {error} = await supabase.auth.updateUser({password});
     if (error) throw error;
+}
+
+
+// FETCH MY STATS
+export async function fetchMyStats(): Promise<AccountStats> {
+    const {data, error} = await supabase.rpc('my_account_stats');
+    if (error) throw error;
+
+    // A function that returns a table comes back as a list with one row
+    const row = Array.isArray(data) ? data[0] : data;
+    return {
+        challengesEntered: row?.challenges_entered ?? 0,
+        challengesWon: row?.challenges_won ?? 0,
+        moneyWonCents: row?.money_won_cents ?? 0,
+    };
 }

@@ -2,13 +2,13 @@
 // Everything the app needs to send a photo or video to Supabase and enter it into a challenge.
 
 // KEY IMPORTS
-import { supabase } from '@/lib/supabase';
+import type { ChallengeLocation, MediaType, PhotoLocation } from '@/constants/types';
 import { fetchMyAccount } from '@/lib/accounts';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
-import {formatChallengeDate, getChallengeDate, getChallengePhase} from '@/utils/challenge-dates';
-import {distanceInMeters} from '@/utils/distance';
-import {getVideoFile, isValidVideoDuration, MAX_VIDEO_BYTES} from '@/utils/media';
-import type {ChallengeLocation, MediaType, PhotoLocation} from '@/constants/types';
+import { supabase } from '@/lib/supabase';
+import { formatChallengeDate, getChallengePhase } from '@/utils/challenge-dates';
+import { distanceInMeters } from '@/utils/distance';
+import { getVideoFile, isValidVideoDuration, MAX_VIDEO_BYTES } from '@/utils/media';
 
 
 // Which storage bucket each kind of submission lives in
@@ -347,7 +347,7 @@ export async function fetchMySubmissions(): Promise<Submission[]> {
     const {data, error} = await supabase
         .from('submissions')
         .select('id, image_path, media_type, duration_ms, created_at, challenges!inner(title)')
-        .gte('challenges.voting_end_at', getChallengeDate())
+        // .gte('challenges.voting_end_at', getChallengeDate())
         .eq('account_id', account.id)
         .order('created_at', {ascending: false});
 

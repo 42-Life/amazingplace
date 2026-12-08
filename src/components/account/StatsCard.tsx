@@ -6,13 +6,13 @@
 // The Victories screen is where that gets spelled out, row by row.
 
 // KEY IMPORTS
-import {useCallback, useState} from 'react';
-import {Text, View} from 'react-native';
-import {useFocusEffect} from 'expo-router';
-import {accountStyles} from '@/constants/styles';
-import {fetchMyStats} from '@/lib/account-stats';
-import {formatPrice} from '@/utils/price';
-import type {AccountStats} from '@/constants/types';
+import { accountStyles } from '@/constants/styles';
+import type { AccountStats } from '@/constants/types';
+import { fetchMyStats } from '@/lib/accounts';
+import { formatPrice } from '@/utils/price';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Text, View } from 'react-native';
 
 export default function StatsCard() {
     const [stats, setStats] = useState<AccountStats | null>(null);
