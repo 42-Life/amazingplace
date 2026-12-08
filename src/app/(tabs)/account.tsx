@@ -2,20 +2,19 @@
 // Profile, stats, notifications, permissions and sign out for the signed-in user.
 
 // KEY IMPORTS
-import {useEffect, useState} from 'react';
-import {ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {router} from 'expo-router';
-import {theme} from '@/constants/theme';
-import {accountStyles, authStyles as styles, screenShellStyles} from '@/constants/styles';
-import {fetchMyAccount, signOut, updateEmail, updatePassword, updateUsername} from '@/lib/accounts';
-import {useUnreadCount} from '@/hooks/use-unread-count';
-import {Account} from "@/constants/types";
 import FieldSection from '@/components/account/FieldSection';
-import StatsCard from '@/components/account/StatsCard';
-import PermissionsSection from '@/components/account/PermissionsSection';
 import LinkRow from '@/components/account/LinkRow';
-import SubmissionsGallery from '@/components/capture/SubmissionsGallery';
+import PermissionsSection from '@/components/account/PermissionsSection';
+import StatsCard from '@/components/account/StatsCard';
+import { accountStyles, screenShellStyles, authStyles as styles } from '@/constants/styles';
+import { theme } from '@/constants/theme';
+import { Account } from "@/constants/types";
+import { useUnreadCount } from '@/hooks/use-unread-count';
+import { fetchMyAccount, signOut, updateEmail, updatePassword, updateUsername } from '@/lib/accounts';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 // MAIN FUNCTION
 export default function AccountScreen() {
@@ -25,7 +24,6 @@ export default function AccountScreen() {
     const [password, setPassword] = useState('');
     const [loadError, setLoadError] = useState<string | null>(null);
     const unread = useUnreadCount();
-    const [isGalleryOpen, setIsGalleryOpen] = useState(false);   // true while the "My Photos" popup is showing
     const [activeProfileField, setActiveProfileField] = useState<
         'username' | 'email' | 'password' | null
     >(null);
@@ -67,7 +65,7 @@ export default function AccountScreen() {
                             <StatsCard />
 
                             {/* 3. ACTIVITY: inbox, your photos, your challenges */}
-                            <Text style={accountStyles.sectionTitle}>Activity</Text>
+                            <Text style={accountStyles.sectionTitle}>General</Text>
                             <View style={accountStyles.card}>
                                 <LinkRow
                                     isFirst
@@ -79,23 +77,29 @@ export default function AccountScreen() {
                                     onPress={() => router.push('/notifications')}
                                 />
                                 <LinkRow
-                                    icon="cash-outline"
-                                    title="Winnings"
-                                    subtitle="Prizes you've been awarded"
+                                    icon="images-outline"
+                                    title="Submissions"
+                                    subtitle="Everything you've submitted"
+                                    onPress={() => router.push('/my-submissions')}
+                                />
+                                <LinkRow
+                                    icon="trophy-outline"
+                                    title="Victories"
+                                    subtitle="Challenges you've won"
                                     onPress={() => router.push('/winnings')}
                                 />
                                 <LinkRow
-                                    icon="images-outline"
-                                    title="My Photos"
-                                    subtitle="Everything you've submitted"
-                                    onPress={() => setIsGalleryOpen(true)}
+                                    icon="checkmark-done-outline"
+                                    title="Participation"
+                                    subtitle="Past challenges you joined"
+                                    onPress={() => router.push('/completed')}
                                 />
-                                <LinkRow
+                                {/* <LinkRow
                                     icon="flag-outline"
                                     title="My Challenges"
                                     subtitle="Create and manage your challenges"
                                     onPress={() => router.navigate('/challenges')}
-                                />
+                                /> */}
                                 <LinkRow
                                     icon="help-circle-outline"
                                     title="How Amazing Place works"
@@ -183,9 +187,6 @@ export default function AccountScreen() {
 
                 </ScrollView>
             </KeyboardAvoidingView>
-
-            {/* MY PHOTOS POPUP (hidden until the My photos row is pressed) */}
-            <SubmissionsGallery visible={isGalleryOpen} onClose={() => setIsGalleryOpen(false)} />
         </SafeAreaView>
     );
 }

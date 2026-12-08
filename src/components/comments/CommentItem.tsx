@@ -1,6 +1,7 @@
 // COMMENT ITEM
 // One comment in the list under a submission: who wrote it, when, and what they said.
-// The writer's own comments also get Edit and Delete buttons.
+// The writer's own comments also get Edit and Delete buttons, unless the page leaves those
+// handlers out (the victory page does, and so does the submission page once its challenge is over).
 // This component only asks; the submission page does the actual editing and deleting.
 
 import {ActivityIndicator, Pressable, StyleSheet, Text, View} from 'react-native';
@@ -12,8 +13,8 @@ type Props = {
     comment: Comment;
     isEditing?: boolean;    // this comment is the one open in the composer, so highlight it
     isDeleting?: boolean;   // its delete is on its way to the database
-    onEdit: (comment: Comment) => void;
-    onDelete: (comment: Comment) => void;
+    onEdit?: (comment: Comment) => void;
+    onDelete?: (comment: Comment) => void;
 };
 
 const formatDate = (iso: string) =>
@@ -29,7 +30,7 @@ export default function CommentItem({comment, isEditing, isDeleting, onEdit, onD
                 <Text style={styles.date}>{formatDate(comment.createdAt)}{comment.editedAt ? ' · edited' : ''}</Text>
 
                 {/* Edit and Delete: only on the signed-in user's own comments */}
-                {comment.isOwn && (
+                {comment.isOwn && onEdit && onDelete && (
                     <View style={styles.actions}>
                         {isDeleting ? (
                             <ActivityIndicator color={colors.inactive} accessibilityLabel="Deleting comment" />

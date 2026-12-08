@@ -1,6 +1,7 @@
-// WINNINGS SCREEN
+// VICTORIES SCREEN
 // Every prize this user has been awarded: what it was worth, where it was won, and whether it
-// has been paid. Opened from the Winnings row on the Account screen.
+// has been paid. Opened from the Victories row on the Account screen.
+// Tapping one opens its own page (src/app/victory/[id].tsx).
 //
 // Amounts come from the ledger rather than from the live pots, so a figure shown here is the
 // figure the user was told when they won, even if votes or refunds have moved since.
@@ -61,7 +62,7 @@ export default function WinningsScreen() {
                 <Pressable style={accountStyles.inboxBack} onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back">
                     <Ionicons name="chevron-back" size={26} color={theme.colors.text} />
                 </Pressable>
-                <Text style={accountStyles.inboxTitle}>Winnings</Text>
+                <Text style={accountStyles.inboxTitle}>Victories</Text>
             </View>
 
             <FlatList
@@ -118,7 +119,7 @@ export default function WinningsScreen() {
                     return (
                         <Pressable
                             style={styles.item}
-                            onPress={() => router.push(`/challenge/${item.challengeId}`)}
+                            onPress={() => router.push({pathname: '/victory/[id]', params: {id: item.challengeId}})}
                             accessibilityRole="button"
                             accessibilityLabel={`${item.challengeTitle}, ${isFree ? 'no prize money' : formatPrice(item.amountCents)}, ${item.status === 'paid' ? 'paid' : 'pending payout'}`}
                         >

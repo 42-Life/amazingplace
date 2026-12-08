@@ -292,20 +292,6 @@ export const photoCaptureStyles = StyleSheet.create({
     },
 });
 export const galleryStyles = StyleSheet.create({
-    safe: {flex: 1, backgroundColor: colors.background},
-
-    // Title row across the top
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.tabBarBorder,
-    },
-    title: {fontSize: 22, fontWeight: '700', color: colors.text},
-
     // Spinner / messages sit in the middle of the screen
     centered: {flex: 1, textAlign: 'center', textAlignVertical: 'center', marginTop: 40},
     message: {fontSize: 15, color: colors.inactive, paddingHorizontal: 32},
