@@ -33,6 +33,8 @@ export const theme = {
         buttonIconColor: '#FFFFFF',
         userLocationColor: '#2F80ED',
         challengeMarker: '#DF7237', // lighter than active orange
+        challengeMarkerVoting: '#0D9488',         // teal map pin while a challenge is in voting
+        challengeMarkerVotingSelected: '#115E59', // the same pin once tapped
 
         // Meaning
         success: '#15803D',  successSoft: '#DCFCE7',   // live, submitted, approved
