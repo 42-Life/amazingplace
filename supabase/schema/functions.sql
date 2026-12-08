@@ -136,6 +136,13 @@ begin
        and (new.description is null or char_length(trim(new.description)) not between 1 and 500) then
         raise exception 'Description must be 1 to 500 characters.';
     end if;
+    -- The nickname is only a label, so unlike the coordinates below it stays editable after a
+    -- challenge has begun. Not listed among the frozen columns above for that reason.
+    if new.location_name is distinct from old.location_name
+       and new.location_name is not null
+       and char_length(trim(new.location_name)) not between 1 and 60 then
+        raise exception 'A location nickname must be 1 to 60 characters.';
+    end if;
 
     if new.end_at is distinct from old.end_at then
         if old.end_at < today then

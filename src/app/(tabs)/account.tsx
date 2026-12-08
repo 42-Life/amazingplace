@@ -79,6 +79,12 @@ export default function AccountScreen() {
                                     onPress={() => router.push('/notifications')}
                                 />
                                 <LinkRow
+                                    icon="cash-outline"
+                                    title="Winnings"
+                                    subtitle="Prizes you've been awarded"
+                                    onPress={() => router.push('/winnings')}
+                                />
+                                <LinkRow
                                     icon="images-outline"
                                     title="My Photos"
                                     subtitle="Everything you've submitted"

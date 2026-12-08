@@ -521,6 +521,10 @@ export const createChallengeStyles = StyleSheet.create({
     reviewSection: {gap: 4},
     reviewTitleRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
     reviewTitle: {flex: 1, fontSize: 26, fontWeight: '700', color: colors.text},
+    // The location nickname, under the review title. Negative marginTop pulls it up against
+    // the title, since reviewContent puts an 18pt gap between every child.
+    reviewSpotRow: {flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: -14},
+    reviewSpotName: {flex: 1, fontSize: 15, fontWeight: '600', color: colors.active},
     reviewMapFrame: {borderRadius: 16, overflow: 'hidden'},
     reviewMapView: {flex: 0, height: 150},
     reviewMapBanner: {position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 8, paddingHorizontal: 12, alignItems: 'center', backgroundColor: colors.active},
@@ -671,6 +675,10 @@ export const challengeDetailStyles = StyleSheet.create({
     // The row is what keeps the tags from stretching the full width.
     tagRow: {flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap'},
     title: {fontSize: 26, fontWeight: '700', color: colors.text},
+    // The creator's name for the spot, under the title. marginTop pulls it up against the
+    // title, since `details` puts a 12pt gap between every child.
+    spotRow: {flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: -8},
+    spotName: {flex: 1, fontSize: 15, fontWeight: '600', color: colors.active},
     description: {fontSize: 16, color: colors.text},
     area: {gap: 8},
     areaTitle: {fontSize: 16, fontWeight: '600', color: colors.text},
@@ -828,6 +836,11 @@ export const accountStyles = StyleSheet.create({
         fontSize: 14, fontWeight: '600',
         color: colors.buttonIconColor,
     },
+    secondaryAction: {
+        minHeight: 36, paddingHorizontal: 14, justifyContent: 'center',
+        borderRadius: 18, borderWidth: 0,
+        backgroundColor: colors.danger,
+    },
     hint: {fontSize: 13, color: colors.inactive, marginTop: 6},
 
     // Profile settings
@@ -922,6 +935,84 @@ export const accountStyles = StyleSheet.create({
     inboxEmpty: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10},
     inboxEmptyText: {fontSize: 15, color: colors.inactive, textAlign: 'center'},
 });
+
+// WINNER POPUP
+// The congratulations shown over the app on launch (src/components/WinnerPopup.tsx)
+export const winnerPopupStyles = StyleSheet.create({
+    backdrop: {
+        flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    },
+    card: {
+        width: '100%', maxWidth: 360,
+        alignItems: 'center', gap: 8,
+        paddingHorizontal: 24, paddingTop: 28, paddingBottom: 20,
+        borderRadius: 20,
+        backgroundColor: colors.background,
+    },
+    trophy: {
+        width: 76, height: 76, borderRadius: 38,
+        alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.active,
+    },
+    title: {fontSize: 26, fontWeight: '800', color: colors.text, marginTop: 4},
+    challengeTitle: {fontSize: 16, fontWeight: '600', color: colors.text, textAlign: 'center'},
+    spotRow: {flexDirection: 'row', alignItems: 'center', gap: 4},
+    spotName: {fontSize: 14, fontWeight: '600', color: colors.active},
+    amount: {fontSize: 40, fontWeight: '800', color: colors.success, marginTop: 4},
+    note: {fontSize: 14, lineHeight: 20, color: colors.inactive, textAlign: 'center'},
+
+    // "Pending payout": nothing has been transferred yet, and the popup says so
+    pendingPill: {
+        flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2,
+        paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14,
+        backgroundColor: colors.warningSoft,
+    },
+    pendingText: {fontSize: 12, fontWeight: '700', color: colors.warning},
+
+    actions: {alignSelf: 'stretch', gap: 8, marginTop: 14},
+    primaryButton: {minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.active},
+    primaryButtonText: {fontSize: 16, fontWeight: '700', color: colors.whiteText},
+    secondaryButton: {minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12},
+    secondaryButtonText: {fontSize: 15, fontWeight: '600', color: colors.inactive},
+});
+
+
+// WINNINGS SCREEN
+// Every prize this user has been awarded (src/app/winnings.tsx)
+export const winningsStyles = StyleSheet.create({
+    // Total won across the top, above the list
+    summary: {
+        flexDirection: 'row',
+        marginHorizontal: 16, marginTop: 12,
+        borderWidth: 1, borderColor: colors.tabBarBorder, borderRadius: 12,
+    },
+    summaryCell: {flex: 1, alignItems: 'center', paddingVertical: 16, gap: 2},
+    summaryCellDivider: {borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.tabBarBorder},
+    summaryValue: {fontSize: 28, fontWeight: '700', color: colors.text},
+    summaryLabel: {fontSize: 13, color: colors.inactive},
+
+    // Explains, once, that nothing has been transferred yet
+    disclaimer: {fontSize: 13, lineHeight: 19, color: colors.inactive, paddingHorizontal: 16, paddingTop: 12},
+
+    list: {flexGrow: 1, paddingBottom: 24},
+    item: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14},
+    itemIcon: {
+        width: 40, height: 40, borderRadius: 20,
+        alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.warningSoft,
+    },
+    itemBody: {flex: 1, gap: 3},
+    itemTitle: {fontSize: 16, fontWeight: '600', color: colors.text},
+    itemMeta: {fontSize: 13, color: colors.inactive},
+    itemAmount: {fontSize: 17, fontWeight: '700', color: colors.success},
+    itemAmountFree: {color: colors.inactive},
+    statusPaid: {color: colors.success, fontWeight: '600'},
+
+    empty: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10},
+    emptyText: {fontSize: 15, color: colors.inactive, textAlign: 'center'},
+});
+
 
 // ONBOARDING
 // The first-time tutorial cards (src/components/onboarding/OnboardingCarousel.tsx)

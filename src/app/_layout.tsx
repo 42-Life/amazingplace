@@ -6,7 +6,7 @@
 // KEY IMPORTS
 import {useEffect, useState} from "react";
 import {StatusBar} from "expo-status-bar";
-import {Stack} from "expo-router";
+import {Stack, router} from "expo-router";
 import type {Session} from "@supabase/supabase-js";
 import {StripeProvider} from "@stripe/stripe-react-native";
 import {supabase} from "@/lib/supabase";
@@ -14,7 +14,9 @@ import {STRIPE_PUBLISHABLE_KEY, STRIPE_URL_SCHEME} from "@/lib/stripe";
 import AuthForm from "@/components/auth/AuthForm";
 import WelcomeScreen from "@/components/auth/AuthWelcome";
 import OnboardingCarousel from "@/components/onboarding/OnboardingCarousel";
+import WinnerPopup from "@/components/WinnerPopup";
 import {fetchHasOnboarded, markOnboarded} from "@/lib/onboarding";
+import {usePendingWins} from "@/hooks/use-pending-wins";
 
 type AuthMode = 'signIn' | 'signUp';
 
@@ -27,6 +29,10 @@ export default function RootLayout() {
     // so signing out and into another account never reuses the last person's answer.
     const [onboarding, setOnboarding] = useState<{userId: string; done: boolean} | null>(null);
     const userId = session?.user.id;
+
+    // Any challenge win this user hasn't been congratulated for yet. Checked here rather than
+    // on a tab so a winner meets it wherever they land, and so it survives moving between tabs.
+    const {win, dismiss: dismissWin} = usePendingWins();
 
     // ON APP LAUNCH: load the saved session, then keep it up to date as users sign in and out
     useEffect(() => {
@@ -71,7 +77,17 @@ export default function RootLayout() {
             {session
                 ? (
                     onboarding?.done
-                        ? <Stack screenOptions={{headerShown: false}}/>
+                        ? <>
+                            <Stack screenOptions={{headerShown: false}}/>
+                            {/* Sits over the tabs. Only once the tutorial is done: a brand new
+                                account has nothing to have won, and a popup over the carousel
+                                would interrupt the one thing they have to finish. */}
+                            <WinnerPopup
+                                win={win}
+                                onDismiss={dismissWin}
+                                onViewChallenge={(challengeId) => router.push(`/challenge/${challengeId}`)}
+                            />
+                        </>
                         : <OnboardingCarousel onDone={finishOnboarding}/>
                 ) : authMode !== null ? (
                     <AuthForm

@@ -138,7 +138,7 @@ export default function FieldSection({
 
                     <View style={styles.profileEditorActions}>
                         <Pressable
-                            style={styles.rowAction}
+                            style={styles.secondaryAction}
                             onPress={cancel}
                             disabled={busy}
                         >

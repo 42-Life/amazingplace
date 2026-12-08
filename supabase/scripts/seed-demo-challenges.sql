@@ -144,6 +144,32 @@ begin
          'video', 0, array['sports_fitness', 'nature_scenery'], creator_id)
     on conflict (id) do nothing;
 
+    -- Step 3b: Name the spot each challenge is at, so the demo map shows nicknames rather
+    --   than coordinates. Done as an update rather than in the values above so this stays
+    --   rerunnable: "where location_name is null" leaves a name someone has since edited alone.
+    update public.challenges c
+    set location_name = n.location_name
+    from (values
+        ('marsh-plaza-freeze-frame',          'Marsh Plaza'),
+        ('one-take-trick-shot',               'FitRec'),
+        ('nature-documentary-boston-wildlife', 'The Public Garden'),
+        ('outrun-the-b-line',                 'BU Central'),
+        ('hatch-shell-headliner',             'The Hatch Shell'),
+        ('golden-hour-on-the-esplanade',      'The Esplanade'),
+        ('north-end-cannoli-showdown',        'Hanover Street'),
+        ('freedom-trail-red-line-hunt',       'The Freedom Trail'),
+        ('reflecting-pool-mirror-shot',       'The Christian Science Plaza'),
+        ('quincy-market-street-stage',        'Quincy Market'),
+        ('chinatown-dumpling-hunt',           'Chinatown Gate'),
+        ('comm-ave-sweater-dogs',             'The Comm Ave Mall'),
+        ('bates-hall-green-lamps',            'Bates Hall'),
+        ('gsu-kindness-note-drop',            'The GSU'),
+        ('pleasure-bay-loop',                 'Pleasure Bay')
+    ) as n(id, location_name)
+    where c.id = n.id
+      and c.creator_account_id = creator_id
+      and c.location_name is null;
+
     -- Step 4: Count how many of the 15 demo challenges are now in the database
     select count(*) into added_count
     from public.challenges
@@ -158,7 +184,7 @@ end
 $$;
 
 -- Step 5: Check the result. Every demo challenge should be listed with its phase.
-select id, title, media_type, start_at, end_at, voting_end_at, public.challenge_phase(id) as phase
+select id, title, location_name, media_type, start_at, end_at, voting_end_at, public.challenge_phase(id) as phase
 from public.challenges
 where id in ('marsh-plaza-freeze-frame', 'one-take-trick-shot', 'nature-documentary-boston-wildlife',
              'outrun-the-b-line', 'hatch-shell-headliner',
