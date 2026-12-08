@@ -1,21 +1,21 @@
 // MY SUBMISSIONS SCREEN
-// A grid of every photo and video the user has submitted.
+// A grid of every photo and video the user has submitted. Tapping one opens its submission page.
 // Opened from the Account screen, and from the gallery button on the photo and video cameras.
 
 // KEY IMPORTS
-import {useEffect, useState} from 'react';
-import {ActivityIndicator, FlatList, Pressable, Text, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {router} from 'expo-router';
-import {Ionicons} from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 // expo-image, not React Native's Image: this grid loads full-size remote photos,
 // and expo-image gives us disk caching and better memory behaviour for free
-import {Image} from 'expo-image';
+import { Image } from 'expo-image';
 // Internal imports
-import {theme} from '@/constants/theme';
-import {accountStyles, galleryStyles, screenShellStyles} from '@/constants/styles';
-import {fetchMySubmissions, type Submission} from '@/lib/photos';
 import VideoTile from '@/components/capture/VideoTile';
+import { accountStyles, galleryStyles, screenShellStyles } from '@/constants/styles';
+import { theme } from '@/constants/theme';
+import { fetchMySubmissions, type Submission } from '@/lib/photos';
 
 
 // MAIN FUNCTION
@@ -60,28 +60,22 @@ export default function MySubmissionsScreen() {
         // Step 1: Videos get a play tile, photos get the image itself
         let media;
         if (item.mediaType === 'video') {
-            media = (
-                <View accessible accessibilityLabel={`Video submitted to ${item.challengeTitle}`}>
-                    <VideoTile durationMs={item.durationMs} style={galleryStyles.image} />
-                </View>
-            );
+            media = <VideoTile durationMs={item.durationMs} style={galleryStyles.image} />;
         } else {
-            media = (
-                <Image
-                    source={{uri: item.imageUrl}}
-                    style={galleryStyles.image}
-                    contentFit="cover"
-                    accessibilityLabel={`Photo submitted to ${item.challengeTitle}`}
-                />
-            );
+            media = <Image source={{uri: item.imageUrl}} style={galleryStyles.image} contentFit="cover" />;
         }
 
-        // Step 2: Put the challenge's name underneath
+        // Step 2: Put the challenge's name underneath, and open the submission's own page on tap
         return (
-            <View style={galleryStyles.tile}>
+            <Pressable
+                style={({pressed}) => [galleryStyles.tile, pressed && {opacity: 0.6}]}
+                onPress={() => router.push(`/submission/${item.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.mediaType === 'video' ? 'Video' : 'Photo'} submitted to ${item.challengeTitle}`}
+            >
                 {media}
                 <Text style={galleryStyles.caption} numberOfLines={2}>{item.challengeTitle}</Text>
-            </View>
+            </Pressable>
         );
     }
 
@@ -114,7 +108,7 @@ export default function MySubmissionsScreen() {
                 <Pressable style={accountStyles.inboxBack} onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back">
                     <Ionicons name="chevron-back" size={26} color={colors.text} />
                 </Pressable>
-                <Text style={accountStyles.inboxTitle}>My Submissions</Text>
+                <Text style={accountStyles.inboxTitle}>Submissions</Text>
             </View>
 
             {/* Step 2: Body: spinner, error, empty message, or the photo grid */}
