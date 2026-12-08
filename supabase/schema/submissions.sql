@@ -67,10 +67,14 @@ create policy "users update their own submissions"
         and public.challenge_phase(challenge_id) = 'entry'
     );
 
+-- People can't delete their submission once entries have closed.
 create policy "users delete their own submissions"
     on public.submissions for delete
     to authenticated
-    using (account_id = public.current_account_id());
+    using (
+        account_id = public.current_account_id()
+        and public.challenge_phase(challenge_id) in ('upcoming', 'entry')
+    );
 
 -- See validate_submission_media_type in functions.sql.
 create trigger validate_submission_media_type
