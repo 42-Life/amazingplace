@@ -1,19 +1,24 @@
 // CHALLENGE FILTERS
-// The Explore and Joined tabs' filters (dates, photo/video, categories, price and distance), and the one
+// The Explore and Joined tabs' filters (phase, dates, photo/video, categories, price and distance), and the one
 // function that applies them all: applyChallengeFilters. Explore's map and list both show its
 // result, so they always agree on which challenges match.
 // Filtering happens on the phone, on the challenges already loaded, so changing a filter is
 // instant and needs no new request.
 
 import type { ChallengeLocation, MediaType, ChallengeTagId } from '@/constants/types';
+import { isTakingSubmissions } from '@/lib/challenge-sections';
 import { matchesDateFilter, type ChallengeDateFilter } from '@/utils/challenge-dates';
 
 // 'any' means no photo/video filter
 export type MediaTypeFilter = 'any' | MediaType;
 
+// 'all' means no phase filter. The other two match the list's sections (see challenge-sections.ts).
+export type PhaseFilter = 'all' | 'submission' | 'voting';
+
 // Every filter setting. The submission and voting dates come from ChallengeDateFilter in challenge-dates.ts.
 
 export type ChallengeFilters = ChallengeDateFilter & {
+    phase: PhaseFilter;
     mediaType: MediaTypeFilter;
     maxDistanceMiles: number | null;
     tags: ChallengeTagId[];
@@ -24,6 +29,7 @@ export type ChallengeFilters = ChallengeDateFilter & {
 
 // Everything switched off: what the screen starts with, and what "Reset filters" goes back to
 export const NO_FILTERS: ChallengeFilters = {
+    phase: 'all',
     submissionsBegin: '',
     submissionsEnd: '',
     votingBegins: '',
@@ -129,6 +135,7 @@ export function distanceMeters(a: Point, b: Point): number {
 // Number of filter groups in use (the submission dates count as one, and so do the voting dates and the price)
 export function countActiveFilters(f: ChallengeFilters): number {
     return (
+        (f.phase !== 'all' ? 1 : 0) +
         (f.submissionsBegin || f.submissionsEnd ? 1 : 0) +
         (f.votingBegins || f.votingEnds ? 1 : 0) +
         (f.mediaType !== 'any' ? 1 : 0) +
@@ -151,14 +158,19 @@ export function applyChallengeFilters<T extends ChallengeLocation>(
     // STEP 1: Date filtering
     let result = challenges.filter((challenge) => matchesDateFilter(challenge, filters));
 
-    // STEP 2: Category filtering. A challenge matches if it has at least one of the selected categories.
+    // STEP 2: Phase filtering (submission or voting)
+    if (filters.phase !== 'all') {
+        result = result.filter((challenge) => isTakingSubmissions(challenge) === (filters.phase === 'submission'));
+    }
+
+    // STEP 3: Category filtering. A challenge matches if it has at least one of the selected categories.
     if (filters.tags.length > 0) {
         result = result.filter((challenge) =>
             filters.tags.some((tag) => challenge.tags?.includes(tag))
         );
     }
 
-    // STEP 3: Photo/Video filtering
+    // STEP 4: Photo/Video filtering
     if (filters.mediaType !== 'any') {
         // A future 'both' challenge matches either choice. The database only allows 'photo' or
         //   'video' today; the cast is because the type doesn't include 'both' yet.
@@ -167,10 +179,10 @@ export function applyChallengeFilters<T extends ChallengeLocation>(
         );
     }
 
-    // STEP 4: Price filtering (free only, or between the lowest and highest price chosen)
+    // STEP 5: Price filtering (free only, or between the lowest and highest price chosen)
     result = filterChallengesByPrice(result, filters);
 
-    // STEP 5: Distance filtering
+    // STEP 6: Distance filtering
     // Skipped if we don't know where the user is (the modal disables the option in that case)
     if (filters.maxDistanceMiles !== null && userCoordinate) {
         const maxMeters = filters.maxDistanceMiles * METERS_PER_MILE;

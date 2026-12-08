@@ -80,6 +80,7 @@ export const challengeListStyles = StyleSheet.create({
     titleRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
     titleText: {flex: 1},
     sectionTitle: {fontSize: 13, fontWeight: '700', color: colors.inactive, textTransform: 'uppercase', letterSpacing: 0.5, paddingTop: 20},
+    cardsSectionTitle: {paddingTop: 8, paddingBottom: 12},   // cards have borders, so the heading needs space below it
     separator: {height: StyleSheet.hairlineWidth, backgroundColor: colors.inactive},
     title: {fontSize: 18, fontWeight: '700', color: colors.text},
     description: {fontSize: 15, lineHeight: 22, color: colors.inactive},
@@ -113,6 +114,10 @@ export const challengeFilterStyles = StyleSheet.create({
     chipDisabled: {opacity: 0.4},
     chipText: {fontSize: 15, fontWeight: '600', color: colors.text},
     chipTextSelected: {color: colors.whiteText},
+
+    radioRow: {flexDirection: 'row', flexWrap: 'wrap', columnGap: 20},
+    radio: {minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6},
+    radioText: {fontSize: 15, color: colors.text},
 
     switchRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44},
     switchLabel: {flex: 1, fontSize: 15, color: colors.text},

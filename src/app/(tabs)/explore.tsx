@@ -1,7 +1,7 @@
 // EXPLORE SCREEN
 // Map and list of challenge locations. Tap a pin to see the challenge's details, swipe those to see nearby ones,
 // or long-press anywhere to create a new challenge on that spot.
-// Challenges can be filtered by submission and voting dates, photo/video, and distance from the user.
+// Challenges can be filtered by phase, submission and voting dates, photo/video, and distance from the user.
 
 // KEY IMPORTS
 import TextInput from '@/components/KeyboardTextInput';
@@ -42,6 +42,7 @@ import {
 
 // Challenge Sort Imports
 import { sortChallenges } from '@/lib/challenge-sort';
+import { getPhaseSectionTitle, groupByPhase } from '@/lib/challenge-sections';
 
 // CONSTANTS FOR MAP
 // Initial Location: BU College of Arts and Sciences
@@ -111,9 +112,9 @@ export default function ExploreScreen() {
         () => applyChallengeFilters(locations, filters, userCoordinate),
         [locations, filters, userCoordinate],
     );
-    // Sorted visible locations: Apply filter to sort locations. Used only on list view, not map.
-    const sortedVisibleLocations = useMemo(
-        () => sortChallenges(visibleLocations, sort),
+    // Visible locations, sorted and then split into the submission and voting sections. Used only on list view, not map.
+    const sectionedLocations = useMemo(
+        () => groupByPhase(sortChallenges(visibleLocations, sort)),
         [visibleLocations, sort],
     );
     // SWIPING ORDER for the map's cards: a fixed line through every loaded challenge, with nearby ones side by side.
@@ -474,7 +475,8 @@ export default function ExploreScreen() {
                 {/* STEP 1: list view, using the combined "any filter on" flag for its empty message */}
                 {viewMode === 'list' && (
                     <ChallengeList
-                        challenges={sortedVisibleLocations}   // filtered, then sorted (sorting only applies to the list)
+                        challenges={sectionedLocations}   // filtered, sorted, then split by phase (sorting only applies to the list)
+                        getSectionTitle={getPhaseSectionTitle}
                         hasDateFilter={hasActiveFilters}       // despite the name, true when ANY filter is on: it picks the "no matches" wording
                         searchQuery={searchQuery}
                         isLoading={isLoading}

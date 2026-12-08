@@ -1,5 +1,5 @@
 // CHALLENGE FILTER MODAL
-// The filter sheet on the Explore and Joined tabs: submission and voting dates, categories, photo or video, entry fee,
+// The filter sheet on the Explore and Joined tabs: phase, submission and voting dates, categories, photo or video, entry fee,
 // and distance from the user.
 //
 // The filters being edited are kept here in local state rather than applied as the user taps,
@@ -21,6 +21,7 @@ import {
     sliderFromPriceRange,
     type ChallengeFilters,
     type MediaTypeFilter,
+    type PhaseFilter,
 } from '@/lib/challenge-filters';
 import { getDateFilterError } from '@/utils/challenge-dates';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,6 +38,13 @@ type Props = {
     onApply: (filters: ChallengeFilters) => void;
     onClose: () => void;
 };
+
+// The phase choices, in the order they appear
+const PHASE_OPTIONS: {value: PhaseFilter; label: string}[] = [
+    {value: 'all', label: 'All'},
+    {value: 'submission', label: 'Submission'},
+    {value: 'voting', label: 'Voting'},
+];
 
 // The submission-type choices, in the order they appear
 const MEDIA_OPTIONS: {value: MediaTypeFilter; label: string}[] = [
@@ -62,8 +70,30 @@ function Chip({label, selected, disabled, onPress}: {label: string; selected: bo
     );
 }
 
+// RADIO BUTTON
+// One choice out of a group, where picking it unpicks the others. Used for the phase row.
+function Radio({label, selected, onPress}: {label: string; selected: boolean; onPress: () => void}) {
+    return (
+        <Pressable
+            accessibilityRole="radio"
+            accessibilityLabel={label}
+            accessibilityState={{checked: selected}}
+            onPress={onPress}
+            style={challengeFilterStyles.radio}
+        >
+            <Ionicons
+                name={selected ? 'radio-button-on' : 'radio-button-off'}
+                size={22}
+                color={selected ? theme.colors.activePressed : theme.colors.inactive}
+            />
+            <Text style={challengeFilterStyles.radioText}>{label}</Text>
+        </Pressable>
+    );
+}
+
 export default function ChallengeFilterModal({filters, canFilterByDistance, onApply, onClose}: Props) {
     // Each filter starts from what is already applied, then is edited here until Apply
+    const [phase, setPhase] = useState<PhaseFilter>(filters.phase);
     const [submissionsBegin, setSubmissionsBegin] = useState(filters.submissionsBegin);
     const [submissionsEnd, setSubmissionsEnd] = useState(filters.submissionsEnd);
     const [votingBegins, setVotingBegins] = useState(filters.votingBegins);
@@ -106,6 +136,7 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
         //   With "free only" on, the price range is ignored when filtering, but kept here so
         //   switching it off again puts the handles back where they were.
         onApply({...dates,
+            phase,
             mediaType,
             maxDistanceMiles: canFilterByDistance ? maxDistanceMiles : null,
             tags,
@@ -133,6 +164,18 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
                                 <Pressable accessibilityRole="button" accessibilityLabel="Close filters" onPress={onClose} style={challengeFilterStyles.close}>
                                     <Ionicons name="close-outline" size={26} color={theme.colors.text} />
                                 </Pressable>
+                            </View>
+
+                            <Text style={challengeFilterStyles.fieldLabel}>Phase</Text>
+                            <View style={challengeFilterStyles.radioRow} accessibilityRole="radiogroup" accessibilityLabel="Phase">
+                                {PHASE_OPTIONS.map((option) => (
+                                    <Radio
+                                        key={option.value}
+                                        label={option.label}
+                                        selected={phase === option.value}
+                                        onPress={() => setPhase(option.value)}
+                                    />
+                                ))}
                             </View>
 
                             {/* Date Picker Filters

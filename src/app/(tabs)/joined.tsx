@@ -14,14 +14,10 @@ import {Text, View} from 'react-native';
 import {challengeListStyles as styles} from '@/constants/styles';
 import type {ChallengeSort, PhotoLocation} from '@/constants/types';
 import {applyChallengeFilters, countActiveFilters, NO_FILTERS, type ChallengeFilters} from '@/lib/challenge-filters';
+import {getPhaseSectionTitle, groupByPhase} from '@/lib/challenge-sections';
 import {sortChallenges} from '@/lib/challenge-sort';
 import {fetchParticipatingChallenges, type ParticipatingChallenge} from '@/lib/challenges';
-import {describeChallengePhase, getChallengePhase} from '@/utils/challenge-dates';
-
-// Submissions still open? If not, it's in voting: finished challenges aren't loaded on this tab.
-//   (One that ends while the tab is open stays under voting until the tab is opened again.)
-const isTakingSubmissions = (challenge: ParticipatingChallenge) =>
-    ['upcoming', 'entry'].includes(getChallengePhase(challenge));
+import {describeChallengePhase} from '@/utils/challenge-dates';
 
 // WHERE IS THE USER? (for the distance filter)
 // Never asks for permission, since Explore already does: without it, the distance filter is just greyed out.
@@ -89,10 +85,7 @@ function ParticipatingChallengeList({onRetry}: {onRetry: () => void}) {
     const sortedChallenges = sortChallenges(filteredChallenges, sort);
     // STEP 3: Split into sections, each keeping that order: submission phase first, then voting.
     //   One with no challenges has no heading either.
-    const sectionedChallenges = [
-        ...sortedChallenges.filter(isTakingSubmissions),
-        ...sortedChallenges.filter((challenge) => !isTakingSubmissions(challenge)),
-    ];
+    const sectionedChallenges = groupByPhase(sortedChallenges);
 
     const applyFilters = (next: ChallengeFilters) => {
         setFilters(next);
@@ -104,7 +97,7 @@ function ParticipatingChallengeList({onRetry}: {onRetry: () => void}) {
             <ChallengeList
                 layout="rows"
                 challenges={sectionedChallenges}
-                getSectionTitle={(challenge) => isTakingSubmissions(challenge) ? 'Submission phase' : 'Voting phase'}
+                getSectionTitle={getPhaseSectionTitle}
                 isLoading={isLoading}
                 errorMessage={errorMessage}
                 onRetry={onRetry}

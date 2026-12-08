@@ -204,7 +204,7 @@ export default function ChallengeList<T extends ChallengeListItem>(
                     return (
                         <>
                             {sectionTitle && startsSection && (
-                                <Text style={styles.sectionTitle} accessibilityRole="header">{sectionTitle}</Text>
+                                <Text style={[styles.sectionTitle, layout === 'cards' && styles.cardsSectionTitle]} accessibilityRole="header">{sectionTitle}</Text>
                             )}
                             <Pressable
                                 accessibilityRole="button"
