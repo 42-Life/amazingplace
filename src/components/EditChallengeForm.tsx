@@ -9,14 +9,15 @@
 // fields rather than an error after pressing Save.
 
 // KEY IMPORTS
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import TextInput from '@/components/KeyboardTextInput';
 import DateSelector from '@/components/explore/DateSelector';
 import ChallengeAreaMap from '@/components/ChallengeAreaMap';
-import {deleteChallenge, updateChallenge} from '@/lib/challenges';
+import {PAID_ENTRIES_MESSAGE, deleteChallenge, updateChallenge} from '@/lib/challenges';
+import {hasPaidEntries, isPaidChallenge} from '@/lib/payments';
 import {DEFAULT_VOTING_DAYS, addDays, formatChallengeDate, getChallengeDate, getVotingStartDate} from '@/utils/challenge-dates';
 import {MAX_LOCATION_NAME_LENGTH} from '@/utils/location-name';
 import type {ChallengeLocation, ChallengeTagId} from '@/constants/types';
@@ -41,6 +42,23 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
     const [tags, setTags] = useState<ChallengeTagId[]>(
         challenge.tags ?? []
     );
+
+    // MAY THIS CHALLENGE BE DELETED?
+    // Not once someone has paid to enter. null = still checking; a free challenge needs no check.
+    const isPaid = isPaidChallenge(challenge);
+    const [canDelete, setCanDelete] = useState<boolean | null>(isPaid ? null : true);
+    useEffect(() => {
+        if (!isPaid) return;
+        let active = true;
+        hasPaidEntries(challenge.id)
+            .then((paid) => {if (active) setCanDelete(!paid);})
+            .catch((err) => {
+                // Couldn't tell, so offer it: deleteChallenge and the database both check again
+                console.error('Could not check for paid entries:', err);
+                if (active) setCanDelete(true);
+            });
+        return () => {active = false;};
+    }, [challenge.id, isPaid]);
 
     // WHAT MAY STILL BE CHANGED
     // All dates are "YYYY-MM-DD" text, which compares correctly with < and > because
@@ -214,8 +232,11 @@ export default function EditChallengeForm({challenge, onClose, onDeleted}: {chal
                     </Pressable>
                     {/* Deleting takes two steps: the Delete button only swaps in this warning,
                         and nothing is removed until the second button is pressed. Saving is
-                        disabled meanwhile, so the two actions can't be confused for each other. */}
-                    {confirmDelete ? <View style={styles.deleteConfirmation}>
+                        disabled meanwhile, so the two actions can't be confused for each other.
+                        Once someone has paid to enter, a note takes the button's place. */}
+                    {canDelete === null ? null
+                    : !canDelete ? <Text style={formStyles.hint}>{PAID_ENTRIES_MESSAGE}</Text>
+                    : confirmDelete ? <View style={styles.deleteConfirmation}>
                         <Text style={styles.error}>Delete “{challenge.title}”? Its submission records will also be deleted. This cannot be undone.</Text>
                         <Pressable accessibilityRole="button" onPress={remove} disabled={busy} style={[styles.deleteButton, busy && formStyles.buttonDisabled]}>
                             <Text style={styles.deleteText}>Delete challenge permanently</Text>

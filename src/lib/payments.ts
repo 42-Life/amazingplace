@@ -23,6 +23,16 @@ export function isPaidChallenge(challenge: Pick<ChallengeLocation, 'price_cents'
 }
 
 
+// HAS ANYONE PAID TO ENTER?
+// True once at least one person has paid this challenge's fee. Asks for the pot (every paid fee
+// added up) because users can't read each other's entries.
+export async function hasPaidEntries(challengeId: string): Promise<boolean> {
+    const {data, error} = await supabase.rpc('challenge_pot_cents', {p_challenge_id: challengeId});
+    if (error) throw error;
+    return Number(data ?? 0) > 0;
+}
+
+
 // ENTRY TYPE
 // One row of challenge_entries: this account's payment for this challenge.
 export type ChallengeEntry = {
