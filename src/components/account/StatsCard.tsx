@@ -45,7 +45,7 @@ export default function StatsCard() {
             </View>
             <View style={[accountStyles.statCell, accountStyles.statCellDivider]}>
                 <Text style={accountStyles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{money}</Text>
-                <Text style={accountStyles.statLabel}>Money won</Text>
+                <Text style={accountStyles.statLabel}>Winnings</Text>
             </View>
         </View>
     );
