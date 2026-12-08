@@ -1,7 +1,17 @@
+// CHALLENGE FILTERS
+// The Explore tab's filters (dates, photo/video, categories, price and distance), and the one
+// function that applies them all: applyChallengeFilters. The map and the list both show its
+// result, so they always agree on which challenges match.
+// Filtering happens on the phone, on the challenges already loaded, so changing a filter is
+// instant and needs no new request.
+
 import type { ChallengeLocation, MediaType, ChallengeTagId } from '@/constants/types';
 import { filterChallengesByStartDate, type ChallengeStartDateFilter } from '@/lib/filter';
 
+// 'any' means no photo/video filter
 export type MediaTypeFilter = 'any' | MediaType;
+
+// Every filter setting. from/through (the start date range) come from ChallengeStartDateFilter in filter.ts.
 
 export type ChallengeFilters = ChallengeStartDateFilter & {
     mediaType: MediaTypeFilter;
@@ -12,6 +22,7 @@ export type ChallengeFilters = ChallengeStartDateFilter & {
     maxPriceCents: number | null;   // highest entry fee to show. null = no maximum
 };
 
+// Everything switched off: what the screen starts with, and what "Reset filters" goes back to
 export const NO_FILTERS: ChallengeFilters = {
     from: '',
     through: '',
@@ -23,6 +34,7 @@ export const NO_FILTERS: ChallengeFilters = {
     maxPriceCents: null,
 };
 
+// The choices offered for "within X miles" (null in the filters means any distance)
 export const DISTANCE_OPTIONS_MILES = [1, 5, 10, 25];
 
 const METERS_PER_MILE = 1609.344;
@@ -62,7 +74,9 @@ export function priceRangeFromSlider(minIndex: number, maxIndex: number): {minPr
 export function sliderFromPriceRange(minPriceCents: number, maxPriceCents: number | null): {minIndex: number; maxIndex: number} {
     const minIndex = Math.max(PRICE_STEPS_CENTS.indexOf(minPriceCents), 0);
     const foundMax = maxPriceCents === null ? LAST_PRICE_INDEX : PRICE_STEPS_CENTS.indexOf(maxPriceCents);
-    // The handles can't sit on the same step, so the top one stays at least one step above the bottom one
+    // The handles can't sit on the same step, so the top one stays at least one step above the bottom one.
+    //   Read from the inside out: a price not in the list (-1) becomes the last step; then it's pushed
+    //   up to at least minIndex + 1; then capped at the last step so it can't run off the end.
     const maxIndex = Math.min(Math.max(foundMax === -1 ? LAST_PRICE_INDEX : foundMax, minIndex + 1), LAST_PRICE_INDEX);
     return {minIndex, maxIndex};
 }
@@ -97,7 +111,8 @@ export function filterChallengesByPrice(
 
 type Point = { latitude: number; longitude: number };
 
-// Haversine distance. If you'd rather use your utils/distance.ts, swap it in here.
+// Straight-line distance in meters, using the haversine formula.
+// This is the same calculation as distanceInMeters in src/utils/distance.ts, which explains the maths.
 export function distanceMeters(a: Point, b: Point): number {
     const R = 6371000;
     const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -120,6 +135,10 @@ export function countActiveFilters(f: ChallengeFilters): number {
     );
 }
 
+// APPLY EVERY FILTER
+// Returns the challenges that pass all of them (a challenge must match every filter that's on).
+// Order is kept, except that a distance filter sorts the result nearest first.
+// userCoordinate is null until the phone knows where it is; distance filtering is skipped until then.
 export function applyChallengeFilters(
     challenges: ChallengeLocation[],
     filters: ChallengeFilters,
@@ -137,7 +156,8 @@ export function applyChallengeFilters(
 
     // STEP 3: Photo/Video filtering
     if (filters.mediaType !== 'any') {
-        // A future 'both' challenge matches either choice
+        // A future 'both' challenge matches either choice. The database only allows 'photo' or
+        //   'video' today; the cast is because the type doesn't include 'both' yet.
         result = result.filter(
             (c) => (c.media_type as string) === 'both' || c.media_type === filters.mediaType,
         );
@@ -150,6 +170,7 @@ export function applyChallengeFilters(
     // Skipped if we don't know where the user is (the modal disables the option in that case)
     if (filters.maxDistanceMiles !== null && userCoordinate) {
         const maxMeters = filters.maxDistanceMiles * METERS_PER_MILE;
+        // Work out each distance once, keep the close enough ones, sort by it, then drop it again
         result = result
             .map((c) => ({ c, d: distanceMeters(userCoordinate, { latitude: Number(c.latitude), longitude: Number(c.longitude) }) }))
             .filter(({ d }) => d <= maxMeters)

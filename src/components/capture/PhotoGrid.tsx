@@ -1,3 +1,8 @@
+// PHOTO GRID
+// Submissions laid out in two columns, used by a challenge's page. Tapping a tile opens it;
+// when onPhotoDoublePress is given, tapping twice quickly votes instead (see handlePress).
+// Videos show as play tiles rather than loading the video itself, so the grid stays light.
+
 import {useEffect, useRef, type ReactElement} from 'react';
 import {Pressable, RefreshControl, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {Image} from 'expo-image';
@@ -31,6 +36,11 @@ export default function PhotoGrid({photos, onPhotoPress, onPhotoDoublePress, vot
         if (pendingTap.current) clearTimeout(pendingTap.current.timer);
     }, []);
 
+    // TELL A SINGLE TAP FROM A DOUBLE TAP
+    //   A single tap can't act straight away, or a double tap would open the photo on its first tap.
+    //   So the first tap starts a short timer: if a second tap on the same photo arrives before it
+    //   runs out it's a double tap (vote), otherwise the timer opens the photo.
+    //   The timer lives in a ref because it must survive re-renders without causing one.
     function handlePress(photo: GridPhoto) {
         if (!onPhotoDoublePress) return onPhotoPress(photo);
 
@@ -60,6 +70,8 @@ export default function PhotoGrid({photos, onPhotoPress, onPhotoDoublePress, vot
             refreshControl={onRefresh ? <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} /> : undefined}
         >
             {header}
+            {/* Two columns, filled alternately (even positions left, odd right), so the order reads
+                left to right, row by row, rather than all the way down the left column first */}
             <View style={styles.columns}>
                 {[0, 1].map((column) => (
                     <View key={column} style={styles.column}>

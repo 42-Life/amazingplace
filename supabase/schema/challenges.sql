@@ -1,3 +1,9 @@
+-- CHALLENGES
+-- One row per challenge: where it is, how big its area is, when it runs, and what it costs.
+-- The id is a readable slug made from the title (e.g. "marsh-plaza-freeze-frame", see
+-- generateChallengeId in src/lib/challenges.ts), so challenge links are readable.
+-- Dates are plain calendar dates, counted in Boston time (see challenge_today in functions.sql).
+
 create table public.challenges (
     id text not null,
     title text not null,
@@ -6,9 +12,11 @@ create table public.challenges (
     longitude double precision not null,
     created_at timestamptz not null default now(),
     end_at date not null,                -- last day of the entry period
-    start_at date not null,
+    start_at date not null,              -- first day of the entry period
     voting_end_at date not null,         -- last day of the voting period (filled in as end_at + 3 if left out)
-    radius_m double precision not null default 100,
+    radius_m double precision not null default 100,   -- entries must be captured within this many meters of the pin
+    -- Filled in automatically as the person creating it. Nullable only because challenges
+    -- made before this column existed have no recorded creator.
     creator_account_id uuid default public.current_account_id(),
     media_type text not null default 'photo',
     price_cents integer not null default 0,
@@ -63,6 +71,11 @@ alter table public.challenges enable row level security;
 
 create index challenges_creator_account_id_idx on public.challenges (creator_account_id);
 
+-- ROW LEVEL SECURITY
+-- With RLS on, every query sees only the rows a policy allows. "using" decides which existing rows
+-- a query can see or touch; "with check" decides what a new or changed row may look like.
+-- Anyone may read challenges; only the creator may change or delete one, and nobody can insert a
+-- challenge under someone else's name.
 create policy "Anyone can view challenges"
     on public.challenges for select
     to authenticated, anon
@@ -87,6 +100,7 @@ create trigger set_default_voting_end_at
     before insert on public.challenges
     for each row execute function public.set_default_voting_end_at();
 
+-- See validate_challenge_edit in functions.sql.
 create trigger validate_challenge_edit
     before update on public.challenges
     for each row execute function public.validate_challenge_edit();

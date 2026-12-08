@@ -1,15 +1,21 @@
-// CHALLENGE CREATION
-// Everything the app needs to let a signed-in user create a new challenge.
+// CHALLENGES
+// Reading, creating, editing and deleting challenges.
+//   - fetchChallenges / fetchChallengeById: what everyone sees on the map and challenge pages
+//   - fetchParticipatingChallenges: the Joined tab
+//   - fetchCreatedChallenges and below: the creator's own challenges (dashboard, stats, edit form)
+//   - createChallenge: the New Challenge form
+// Every rule checked here is checked again by the database (constraints, row level security and
+// the validate_challenge_edit trigger), so the checks here exist to give readable messages,
+// not to keep anyone out.
 
 // KEY IMPORTS
-import type { ChallengeLocation } from '@/constants/types';
+import type { ChallengeLocation, ChallengeTagId } from '@/constants/types';
 import { supabase } from '@/lib/supabase';
 import { fetchMyAccount } from '@/lib/accounts';
 import { deleteChallengePreview, uploadChallengePreview } from '@/lib/challenge-previews';
 import { getChallengeDate, isValidChallengeDate } from '@/utils/challenge-dates';
 import { normalizeChallengeTags } from '@/utils/challenge-tags';
 import { normalizeLocationName } from '@/utils/location-name';
-import {type ChallengeTagId} from '@/constants/types';
 import { MAX_PRICE_CENTS, MIN_PRICE_CENTS, formatPrice, isValidPriceCents } from '@/utils/price';
 
 
@@ -73,6 +79,7 @@ export async function fetchChallenges(): Promise<ChallengeLocation[]> {
 }
 
 
+// PARTICIPATING CHALLENGES (the Joined tab)
 // Challenges this user has submitted a photo to, excluding ones whose voting has closed.
 // Querying challenges keeps each challenge in the list once, even with multiple submissions.
 export type ParticipatingChallenge = {
@@ -90,6 +97,12 @@ export async function fetchParticipatingChallenges(): Promise<ParticipatingChall
     const account = await fetchMyAccount();
     if (!account) return [];
 
+    // One query that joins each challenge to this user's submissions in it:
+    //   submissions!inner  an inner join, so challenges they haven't submitted to are left out
+    //                      (a plain join would return every challenge, with an empty list)
+    //   .eq on submissions.account_id  only their submissions count, not everyone's
+    //   order + limit on referencedTable  sort each challenge's own submissions oldest first and
+    //                      keep just the first, whose created_at is when they joined
     const {data, error} = await supabase
         .from('challenges')
         .select('id, title, description, tags, start_at, end_at, voting_end_at, submissions!inner(account_id, created_at)')
@@ -105,7 +118,7 @@ export async function fetchParticipatingChallenges(): Promise<ParticipatingChall
         title: challenge.title,
         description: challenge.description ?? '',
         tags: normalizeChallengeTags(challenge.tags),
-        joinedAt: challenge.submissions[0].created_at,
+        joinedAt: challenge.submissions[0].created_at,   // safe: the inner join guarantees at least one
         startAt: challenge.start_at,
         endAt: challenge.end_at,
         votingEndAt: challenge.voting_end_at,
@@ -142,7 +155,10 @@ export async function fetchChallengeById(id: string): Promise<ChallengeLocation 
 export type NewChallenge = Omit<ChallengeLocation, 'id' | 'preview_path'>;
 
 
-// Includes upcoming, active and ended challenges owned by this account.
+// FETCH MY CREATED CHALLENGES (the creator's dashboard)
+// Includes upcoming, active and ended challenges owned by this account, newest first.
+// Unlike fetchChallenges there's no voting_end_at filter: a creator still wants to see
+// the results of a challenge that has finished.
 export async function fetchCreatedChallenges(): Promise<ChallengeLocation[]> {
     const account = await fetchMyAccount();
     if (!account) return [];
@@ -154,6 +170,9 @@ export async function fetchCreatedChallenges(): Promise<ChallengeLocation[]> {
     return (data ?? []) as ChallengeLocation[];
 }
 
+// FETCH ONE OF MY CHALLENGES (stats page and edit form)
+// Filtering on creator_account_id as well as id means someone else's challenge comes back as
+// "not found" rather than being shown, and throws a message the page can display.
 export async function fetchCreatedChallengeById(id: string): Promise<ChallengeLocation> {
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
@@ -167,12 +186,32 @@ export async function fetchCreatedChallengeById(id: string): Promise<ChallengeLo
     return data as ChallengeLocation;
 }
 
+// WHAT AN EDIT MAY CHANGE
+// Partial: the edit form sends only what it has. Radius, media type and entry fee aren't in the
+// list at all, because they can never change once a challenge exists (people chose to enter,
+// or paid, on those terms).
 export type ChallengeEdits = Partial<Pick<ChallengeLocation,
     'title' | 'description' | 'start_at' | 'end_at' | 'voting_end_at' | 'latitude' | 'longitude' | 'tags' | 'location_name'>>;
 
-// Validate against the latest saved challenge, rather than a potentially stale form.
+// VALIDATE AN EDIT
+// Checks the edits against `current`, the challenge as it is saved right now (not as the form
+// first loaded it, which could be hours old), and returns only the fields that actually changed.
+// Throws a readable error for the first rule broken. The same rules run in the database's
+// validate_challenge_edit trigger; this copy exists so the user gets the message before saving.
+//
+// The rules follow the challenge's timeline:
+//   - Text and categories can change at any time, within their length limits.
+//   - Each end date can change only until its period is over, and can't move into the past.
+//   - The start date and location are locked once the challenge has begun, since people may
+//     already have entered from that spot on those dates.
+//   - The order must always hold: start <= entries close < voting ends.
+// `today` is a parameter (defaulting to the real date) so the rules can be checked against any day.
 export function validateChallengeEdits(current: ChallengeLocation, edits: ChallengeEdits, today = getChallengeDate()): ChallengeEdits {
     const changes: ChallengeEdits = {};
+
+    // RULE 1: Categories. 1 to 3, all from the known list. Comparing the length before and after
+    //   normalizing catches unknown or repeated tags, which normalizeChallengeTags drops.
+    //   JSON.stringify compares the two arrays by content (=== would compare them by identity).
     if (edits.tags !== undefined) {
         const tags = normalizeChallengeTags(edits.tags);
         if (tags.length < 1 || tags.length > 3 || tags.length !== edits.tags.length) {
@@ -180,6 +219,8 @@ export function validateChallengeEdits(current: ChallengeLocation, edits: Challe
         }
         if (JSON.stringify(tags) !== JSON.stringify(current.tags ?? [])) changes.tags = tags;
     }
+    // RULE 2: Title and description. Each check runs only if the text really changed after trimming,
+    //   so saving the form untouched never trips over an old value.
     if (edits.title !== undefined && edits.title.trim() !== current.title) {
         const title = edits.title.trim();
         if (!title || title.length > 80) throw new Error('Title must be 1 to 80 characters.');
@@ -190,37 +231,48 @@ export function validateChallengeEdits(current: ChallengeLocation, edits: Challe
         if (!description || description.length > 500) throw new Error('Description must be 1 to 500 characters.');
         changes.description = description;
     }
-    // The nickname is only a label, so it stays editable after the challenge has begun,
-    // unlike the coordinates it describes. Clearing the field sets it back to null.
+    // RULE 2 (cont.): Location nickname. It is only a label, so it stays editable after the
+    //   challenge has begun, unlike the coordinates it describes. Clearing the field sets it back to null.
+    //   normalizeLocationName returns either { name } or { error }, and "'error' in" tells them apart.
     if (edits.location_name !== undefined) {
         const nickname = normalizeLocationName(edits.location_name);
         if ('error' in nickname) throw new Error(nickname.error);
         if (nickname.name !== (current.location_name ?? null)) changes.location_name = nickname.name;
     }
+    // RULE 3: Entry end date. Locked once entries have closed; otherwise it must be after today,
+    //   so there's always at least one more day to enter.
+    //   (YYYY-MM-DD strings sort in date order, so < and <= compare them correctly.)
     if (edits.end_at !== undefined && edits.end_at !== current.end_at) {
         if (current.end_at < today) throw new Error('The entry end date cannot change after entries have closed.');
         if (!isValidChallengeDate(edits.end_at) || edits.end_at <= today) throw new Error('The end date must be after today.');
         changes.end_at = edits.end_at;
     }
+    // RULE 4: Voting end date. Locked once voting has closed; otherwise today at the earliest.
     if (edits.voting_end_at !== undefined && edits.voting_end_at !== current.voting_end_at) {
         if (current.voting_end_at < today) throw new Error('The voting end date cannot change after voting has closed.');
         if (!isValidChallengeDate(edits.voting_end_at) || edits.voting_end_at < today) throw new Error('The voting end date cannot be in the past.');
         changes.voting_end_at = edits.voting_end_at;
     }
+    // RULE 5: Voting must still end after entries close. `changes.x ?? current.x` means "the new
+    //   value if it's changing, otherwise the saved one", so this checks the dates as they'll be after saving.
     if ((changes.end_at !== undefined || changes.voting_end_at !== undefined)
         && (changes.voting_end_at ?? current.voting_end_at) <= (changes.end_at ?? current.end_at)) {
         throw new Error('Voting must end after the entry end date.');
     }
+    // RULE 6: Start date. Locked once the challenge has begun; before that it can move, but not into the past.
     const hasBegun = current.start_at <= today;
     if (edits.start_at !== undefined && edits.start_at !== current.start_at) {
         if (hasBegun) throw new Error('The start date cannot change after the challenge has begun.');
         if (!isValidChallengeDate(edits.start_at) || edits.start_at < today) throw new Error('The start date cannot be in the past.');
         changes.start_at = edits.start_at;
     }
+    // RULE 7: Entries can't close before they open (same "as they'll be after saving" check as rule 5)
     if ((changes.start_at !== undefined || changes.end_at !== undefined)
         && (changes.end_at ?? current.end_at) < (changes.start_at ?? current.start_at)) {
         throw new Error('The end date cannot be before the start date.');
     }
+    // RULE 8: Location. Locked once the challenge has begun, and must be a real point on Earth.
+    //   Latitude and longitude are saved together, so moving one always sends both.
     const latitude = edits.latitude ?? current.latitude;
     const longitude = edits.longitude ?? current.longitude;
     if (latitude !== current.latitude || longitude !== current.longitude) {
@@ -235,12 +287,20 @@ export function validateChallengeEdits(current: ChallengeLocation, edits: Challe
     return changes;
 }
 
+// SAVE AN EDIT
+// Returns the challenge as saved, so the form can show exactly what the database kept.
 export async function updateChallenge(id: string, edits: ChallengeEdits): Promise<ChallengeLocation> {
+    // STEP 1: Re-read the saved challenge (which also proves it's this user's) and check the edits against it
     const current = await fetchCreatedChallengeById(id);
     const changes = validateChallengeEdits(current, edits);
+    // STEP 2: Nothing actually changed, so there's nothing to send
     if (Object.keys(changes).length === 0) return current;
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');
+    // STEP 3: Send only the changed fields. The creator filter repeats what row level security
+    //   already enforces, so a mistake here can't touch someone else's challenge either way.
+    //   .select asks for the saved row back; none means no row matched (deleted, or not theirs),
+    //   because an update that matches nothing isn't an error to the database.
     const {data, error} = await supabase.from('challenges')
         .update(changes)
         .eq('id', id)
@@ -252,6 +312,10 @@ export async function updateChallenge(id: string, edits: ChallengeEdits): Promis
     return data as ChallengeLocation;
 }
 
+// DELETE A CHALLENGE
+// The database removes its submissions, votes and comments with it (on delete cascade).
+// Like updateChallenge, asking for the deleted row back is how we tell "deleted" from
+// "matched nothing", since deleting zero rows isn't an error.
 export async function deleteChallenge(id: string): Promise<void> {
     const account = await fetchMyAccount();
     if (!account) throw new Error('Please sign in first.');

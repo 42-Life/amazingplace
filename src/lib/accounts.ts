@@ -7,13 +7,9 @@ import { supabase } from '@/lib/supabase';
 import {Account} from "@/constants/types";
 
 
-// ACCOUNT TYPE
-// One row of the accounts table
-
-
 // SIGN UP
 // Creates the login. A database trigger then creates the matching accounts row
-// from the username we pass along here (see supabase/accounts.sql).
+// from the username we pass along here (see handle_new_user in supabase/schema/functions.sql).
 // Returns true if the user is signed in right away, false if they must confirm their email first.
 export async function signUp(email: string, password: string, username: string): Promise<boolean> {
     // STEP 1: Clean up and check the inputs
@@ -28,7 +24,9 @@ export async function signUp(email: string, password: string, username: string):
         options: {data: {username: cleanUsername}},
     });
 
-    // STEP 3: A taken username makes the trigger fail, which Supabase reports as a generic database error
+    // STEP 3: A taken username makes the trigger fail, which Supabase reports as a generic database error.
+    //   Supabase doesn't say which rule failed, so any trigger failure is reported as a taken username.
+    //   That's the only one a user can cause: the username's length was already checked in step 1.
     if (error?.message.includes('Database error')) throw new Error('That username is already taken.');
     if (error) throw error;
 

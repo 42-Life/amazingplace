@@ -108,7 +108,7 @@ export default function AccountScreen() {
                             <Text style={accountStyles.sectionTitle}>Permissions</Text>
                             <PermissionsSection />
 
-                            {/* 5. PROFILE SETTINGS */}
+                            {/* 5. PROFILE SETTINGS: one row per field, at most one open for editing at a time */}
                             <Text style={accountStyles.sectionTitle}>Profile</Text>
 
                             <View style={accountStyles.card}>

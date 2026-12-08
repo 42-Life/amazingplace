@@ -1,3 +1,7 @@
+// FIELD SECTION
+// One row of the Account page's Profile card (username, email or password) that opens into a
+// small editor underneath when its button is pressed. Only one is open at a time: the Account
+// page decides which, through `expanded` and `onToggle`.
 
 import {useState, type ComponentProps} from 'react';
 import {ActivityIndicator, Pressable, Text, View} from 'react-native';
@@ -29,17 +33,17 @@ export default function FieldSection({
     subtitle: string
     value: string
     onChange: (text: string) => void
-    onSave: () => Promise<string | void>
+    onSave: () => Promise<string | void>        // saves the value; may return the message to show (otherwise `message`, then "Saved.")
     buttonText: string
     secure?: boolean
     keyboardType?: 'email-address'
     maxLength?: number
     placeholder?: string
-    message?: string
+    message?: string                            // what to show after a successful save, if onSave returns nothing
     expanded: boolean
     onToggle: () => void
     onCancel: () => void
-    isFirst?: boolean
+    isFirst?: boolean                           // the top row has no divider line above it
 }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);

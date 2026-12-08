@@ -28,12 +28,12 @@ export default function ChallengeStatsScreen() {
     const [stats, setStats] = useState<ChallengeStats | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [revision, setRevision] = useState(0);
 
     // LOAD THE STATS
-    //   On focus, not just on mount, so coming back from the edit page shows any changes (a new title, say).
+    //   Runs on focus, not just on mount, so coming back from the edit page shows any changes (a new title, say),
+    //   and again when Try again is pressed.
     //   The old numbers stay on screen while the new ones load, so the page doesn't flash a spinner.
-    useFocusEffect(useCallback(() => {
+    const loadStats = useCallback(() => {
         let active = true;
         setIsLoading(true);
         setErrorMessage(null);
@@ -45,9 +45,10 @@ export default function ChallengeStatsScreen() {
             })
             .finally(() => {if (active) setIsLoading(false);});
         return () => {active = false;};
-    }, [id, revision]));
+    }, [id]);
+    useFocusEffect(loadStats);
 
-    const reload = () => setRevision((value) => value + 1);
+    const reload = () => {loadStats();};
 
     return (
         <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>

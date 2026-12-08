@@ -1,9 +1,14 @@
+-- SUBMISSIONS
+-- One row per photo or video entered into a challenge. The file itself is in storage (the
+-- "photos" or "videos" bucket); image_path is where, for both kinds.
+-- latitude/longitude record where it was captured (for a video, where recording started).
+
 create table public.submissions (
     id uuid not null default gen_random_uuid(),
     challenge_id text not null,
     image_path text not null,
     created_at timestamptz not null default now(),
-    account_id uuid not null default public.current_account_id(),
+    account_id uuid not null default public.current_account_id(),   -- filled in as the signed-in user
     latitude double precision not null,
     longitude double precision not null,
     media_type text not null default 'photo',
@@ -51,6 +56,7 @@ create policy "users delete their own submissions"
     to authenticated
     using (account_id = public.current_account_id());
 
+-- See validate_submission_media_type in functions.sql.
 create trigger validate_submission_media_type
     before insert on public.submissions
     for each row execute function public.validate_submission_media_type();

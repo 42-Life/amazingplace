@@ -14,7 +14,7 @@
 
 do $$
 declare
-    creator_username text := 'jeshaan';   -- <- the account that will own these challenges
+    creator_username text := 'your_username';   -- <- the account that will own these challenges
     creator_id uuid;
     today date := public.challenge_today();   -- today's date in Boston
     added_count integer;

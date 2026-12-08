@@ -1,6 +1,23 @@
-# Welcome to your Expo app 👋
+# Amazing Place
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A mobile app for location-based photo and video challenges. Challenges are pinned to real places
+on a map; people go there, capture an entry from inside the challenge's area, and once entries
+close everyone votes on the winner. Anyone can create a challenge, optionally with an entry fee.
+
+Built with [Expo](https://expo.dev) (React Native) and Expo Router, on a hosted
+[Supabase](https://supabase.com) backend (Postgres, auth, storage and edge functions).
+
+## Project layout
+
+| Folder | What's in it |
+|---|---|
+| `src/app/` | Screens. Every file is a route ([Expo Router](https://docs.expo.dev/router/introduction)); `_layout.tsx` files define the navigators. |
+| `src/components/`, `src/hooks/` | UI pieces and hooks shared between screens. |
+| `src/lib/` | Everything that talks to Supabase, Stripe or the reviews service. |
+| `src/utils/`, `src/constants/` | Pure helpers (dates, prices, media), types, theme and styles. |
+| `supabase/` | Database schema, migrations, edge functions and one-off SQL scripts. See below. |
+| `server/ReviewsApi/` | Optional C# service for reviews and ratings. See below. |
+| `tests/` | Unit tests for the pure helpers. |
 
 ## Get started
 
@@ -10,20 +27,32 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Create `.env.local` in the project root. It's gitignored; ask a teammate for the values.
+
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
+   EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...   # optional, only paid challenges need it
+   EXPO_PUBLIC_REVIEWS_API_URL=http://localhost:5166 # optional, see "Reviews and ratings service"
+   ```
+
+3. Start the app
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+   The app uses native modules (camera, maps, Stripe), so use a
+   [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+   (`npx expo run:ios` / `npx expo run:android`, or `eas build --profile development`).
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Checks
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+```bash
+npm test            # unit tests (dates, stats, media limits, prices)
+npx expo lint       # lint
+npx tsc --noEmit    # typecheck
+```
 
 ## Database (Supabase)
 
@@ -84,9 +113,16 @@ The flow is: edit `schema/` → the CLI writes a migration → you push the migr
 
 The Managing view lists challenges owned by the signed-in account. New challenges record `creator_account_id`; challenges created before this field was added have no recorded owner and need an explicit owner assignment in the database before they appear here. Do not infer ownership from photo submissions.
 
-Editing rules are checked in `src/lib/challenges.ts` and by a database trigger. The database uses its current calendar date when enforcing start and end date restrictions.
+Editing rules are checked in `src/lib/challenges.ts` (`validateChallengeEdits`) and again by the `validate_challenge_edit` database trigger, so a stale app can't get around them. The database uses its current calendar date when enforcing start and end date restrictions.
 
-Run the edit validation tests with `npm test`. The permission checks in `tests/challenge-management.sql` are for a disposable database with the project schema applied; they create test accounts and roll back all changes.
+## Entry location
+
+An entry only counts if it was captured inside the challenge's circle (`radius_m` metres around
+its pin). The app checks this before uploading, in `checkCaptureLocation` in `src/lib/photos.ts`;
+a video's start and end points are both checked, so nobody can start inside and walk out while
+filming. The database stores where each entry was taken but does not compare it to the circle.
+To test a challenge from somewhere else, set `ENFORCE_CAPTURE_RADIUS` to `false` in that file,
+and set it back before committing.
 
 ## Preview photos
 
@@ -214,39 +250,42 @@ supabase functions deploy generate-challenge
 ## Demo challenges
 
 `supabase/scripts/seed-demo-challenges.sql` adds 15 demo challenges around Boston. It's safe to
-rerun: challenges that already exist are skipped. Change `creator_username` at the top if they
-should belong to a different account, then either paste it into the dashboard's SQL editor or run:
+rerun: challenges that already exist are skipped. Set `creator_username` at the top to the
+account that should own them (the script stops with an error if no account has that username),
+then either paste it into the dashboard's SQL editor or run:
 
 ```bash
 supabase db query --remote -f supabase/scripts/seed-demo-challenges.sql
 ```
 
-## Get a fresh project
+## December video challenges
 
-When you're ready, run:
+`supabase/scripts/2026-12-video-challenges.sql` creates the five video challenges that run
+Nov 30 to Dec 12, 2026. Unlike the demo seed it is all or nothing: if any of its ids is already
+taken it stops and creates none. Set `creator_username` at the top before running it the same way.
 
-```bash
-npm run reset-project
-```
+Both scripts are one-off data changes, not migrations, so they stay out of `supabase/migrations/`.
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Reviews and ratings service (optional)
 
-### Other setup steps
+`server/ReviewsApi/` is a small ASP.NET Core service that comments and votes can go through
+instead of going straight to Supabase. It forwards each caller's own login token, so the row
+level security rules in `supabase/schema/` still decide what's allowed either way.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+It's off unless `EXPO_PUBLIC_REVIEWS_API_URL` is set in `.env.local`; without it the app talks
+to Supabase directly. To run it locally:
 
-## Learn more
+1. Fill in `Supabase:Url` and `Supabase:AnonKey` in `server/ReviewsApi/appsettings.json`
+   (the same two values as `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+   Never use the service_role key there.
+2. Start it:
 
-To learn more about developing your project with Expo, look at the following resources:
+   ```bash
+   cd server/ReviewsApi && dotnet run
+   ```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+3. Add `EXPO_PUBLIC_REVIEWS_API_URL=http://localhost:5166` to `.env.local` and restart the dev
+   server. On a physical phone use the computer's LAN address instead of `localhost`.
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Hosting it (Dockerfile, environment variables, https) is covered at the top of
+`server/ReviewsApi/Program.cs`.

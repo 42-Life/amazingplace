@@ -1,3 +1,8 @@
+-- ACCOUNTS
+-- One row per user: their public profile. Supabase keeps the login itself (email, password) in
+-- auth.users; this table links to it by auth_user_id, and every other table points at accounts.id.
+-- The row is created by the handle_new_user trigger when someone signs up (see functions.sql).
+
 create table public.accounts (
     id uuid not null default gen_random_uuid(),
     auth_user_id uuid not null,
@@ -16,6 +21,9 @@ create table public.accounts (
 
 alter table public.accounts enable row level security;
 
+-- Any signed-in user can read every account, so usernames can be shown next to entries and
+-- comments. That's why nothing private (like a Stripe customer id) is stored here.
+-- Users can only update their own row, and there's no insert policy: only the trigger creates rows.
 create policy "accounts are readable by signed-in users"
     on public.accounts for select
     to authenticated

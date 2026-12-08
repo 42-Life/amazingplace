@@ -1,3 +1,8 @@
+// CHALLENGE SUBMISSIONS GRID
+// Everything below a challenge's details on its page: every entry in a grid, with vote counts,
+// pull-to-refresh, and double-tap to vote. The challenge's details are passed in as `header`
+// so the whole page scrolls as one.
+
 import {useEffect, useRef, useState, type ReactElement} from 'react';
 import {ActivityIndicator, Alert, Pressable, StyleSheet, Text, View} from 'react-native';
 import {router} from 'expo-router';
@@ -19,7 +24,7 @@ export default function ChallengeSubmissionsGrid({challengeId, votingClosedMessa
     const [submissionCount, setSubmissionCount] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
-    const [revision, setRevision] = useState(0);
+    const [revision, setRevision] = useState(0);   // bumped by refresh(); the load effect re-runs when it changes
     const [votes, setVotes] = useState<ChallengeVotes | null>(null);   // null until loaded
     const isVoting = useRef(false);                                     // blocks a second vote while one is saving
 
@@ -77,7 +82,10 @@ export default function ChallengeSubmissionsGrid({challengeId, votingClosedMessa
             if (previous) await updateVote(challengeId, photo.id);
             else await submitVote(challengeId, photo.id);
 
-            // Saved: update the counts here instead of reloading everything
+            // Saved: update the counts here instead of reloading everything.
+            //   This photo gains a vote. If the vote moved from another photo, that one loses one and the
+            //   total stays the same (it's still one vote); a brand-new vote adds one to the total.
+            //   The updater form (current) => ... works from the latest state even if it changed meanwhile.
             setVotes((current) => {
                 if (!current) return current;
                 const counts = {...current.counts, [photo.id]: (current.counts[photo.id] ?? 0) + 1};

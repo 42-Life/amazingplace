@@ -30,49 +30,55 @@ export type PendingWin = {
 };
 
 
+// LOAD THE WINS TO SHOW
+// Does the three steps above and returns the queue, rather than setting state itself, so the
+// hook can drop the answer if the component has unmounted while it was loading.
+async function loadPendingWins(): Promise<PendingWin[]> {
+    try {
+        // STEP 0: Nobody signed in means nothing to settle. Checked rather than left to
+        //   fail, because the sign-in screen mounts this too and a rejected RPC there
+        //   would log an error on every launch.
+        const {data: {session}} = await supabase.auth.getSession();
+        if (!session) return [];
+
+        // STEP 1: Credit and announce anything that closed while the user was away
+        await settleMyWins();
+
+        // STEP 2: Read back what they haven't seen, and stop early if that's nothing.
+        //   Skipping the winnings query in the common case keeps launch cheap: almost
+        //   every launch has no unseen win.
+        const unread = await fetchUnreadWins();
+        if (unread.length === 0) return [];
+
+        // STEP 3: Pair each message with its ledger row, for the prize amount
+        const winnings = await fetchMyWinnings();
+        const byChallenge = new Map(winnings.map((w) => [w.challengeId, w]));
+        return unread.map((notification) => ({
+            notification,
+            winning: notification.challengeId ? byChallenge.get(notification.challengeId) ?? null : null,
+        }));
+    } catch (err) {
+        // Signed out, offline, or the migration hasn't been applied yet: show no popup.
+        // A missed congratulation is still waiting in the inbox, so nothing is lost.
+        console.error('Could not check for wins: ', err);
+        return [];
+    }
+}
+
+
 export function usePendingWins() {
     // The queue of wins still to show. The first one is on screen; the rest wait behind it.
     const [queue, setQueue] = useState<PendingWin[]>([]);
 
-    const refresh = useCallback(async () => {
-        try {
-            // STEP 0: Nobody signed in means nothing to settle. Checked rather than left to
-            //   fail, because the sign-in screen mounts this too and a rejected RPC there
-            //   would log an error on every launch.
-            const {data: {session}} = await supabase.auth.getSession();
-            if (!session) {
-                setQueue([]);
-                return;
-            }
-
-            // STEP 1: Credit and announce anything that closed while the user was away
-            await settleMyWins();
-
-            // STEP 2: Read back what they haven't seen, and stop early if that's nothing.
-            //   Skipping the winnings query in the common case keeps launch cheap: almost
-            //   every launch has no unseen win.
-            const unread = await fetchUnreadWins();
-            if (unread.length === 0) {
-                setQueue([]);
-                return;
-            }
-
-            // STEP 3: Pair each message with its ledger row, for the prize amount
-            const winnings = await fetchMyWinnings();
-            const byChallenge = new Map(winnings.map((w) => [w.challengeId, w]));
-            setQueue(unread.map((notification) => ({
-                notification,
-                winning: notification.challengeId ? byChallenge.get(notification.challengeId) ?? null : null,
-            })));
-        } catch (err) {
-            // Signed out, offline, or the migration hasn't been applied yet: show no popup.
-            // A missed congratulation is still waiting in the inbox, so nothing is lost.
-            console.error('Could not check for wins: ', err);
-            setQueue([]);
-        }
-    }, []);
-
     useEffect(() => {
+        // Set to false on unmount, so a check still in flight can't update a screen that's gone
+        let active = true;
+        const refresh = () => {
+            loadPendingWins().then((next) => {
+                if (active) setQueue(next);
+            });
+        };
+
         refresh();
 
         // Coming back to the app is the other moment a win can be waiting
@@ -89,10 +95,11 @@ export function usePendingWins() {
         });
 
         return () => {
+            active = false;
             appState.remove();
             subscription.unsubscribe();
         };
-    }, [refresh]);
+    }, []);
 
     // DISMISS THE ONE ON SCREEN
     // Drops it from the queue straight away so the next one (or nothing) appears without a

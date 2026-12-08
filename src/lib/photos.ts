@@ -38,9 +38,11 @@ export class SubmissionError extends Error {}
 export class CaptureLocationError extends SubmissionError {}
 
 
-// TEMPORARY: radius check is turned off, so entries are accepted from anywhere.
-//   Set back to true to require photos/videos to be taken inside the challenge's circle again.
-const ENFORCE_CAPTURE_RADIUS = false;
+// Photos and videos must be taken inside the challenge's circle (radius_m around its pin).
+//   This is the only place that checks it: the database stores where an entry was taken
+//   but doesn't compare it to the circle. Set to false to accept entries from anywhere,
+//   e.g. to test a challenge from across town.
+const ENFORCE_CAPTURE_RADIUS = true;
 
 
 // CHECK CAPTURE LOCATION
@@ -193,6 +195,8 @@ export async function fetchChallengeSubmissions(challengeId: string): Promise<{p
             accounts: {username: string} | null;
         }[], {merge: false}>();
     if (error) throw error;
+    // Own entries to the front: true - false is 1, so an own entry sorts before anyone else's.
+    //   JavaScript's sort is stable (equal items keep their order), so each group stays newest first.
     const photos = (data ?? []).map((row) => ({
         id: row.id,
         imageUrl: getMediaUrl(row.media_type, row.image_path),

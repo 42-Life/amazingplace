@@ -1,3 +1,6 @@
+// WELCOME SCREEN
+// The first screen a signed-out user sees: the app's name and two buttons, which open the
+// sign-up or sign-in form (src/components/auth/AuthForm.tsx). Shown by src/app/_layout.tsx.
 
 import React from 'react';
 import {
@@ -22,11 +25,11 @@ export default function WelcomeScreen({
                                           onLogin,
                                       }: WelcomeProps) {
 
-    // Reuse the authentication styles already used in AuthFlow.
+    // Reuse the authentication styles already used in AuthForm.
     const styles = authStyles;
     const { colors } = theme;
 
-    // Reusable button, matching the AuthFlow button helper.
+    // Reusable button, matching the AuthForm button helper.
     const button = (label: string, action: () => void) => (
         <Pressable
             style={styles.button}
