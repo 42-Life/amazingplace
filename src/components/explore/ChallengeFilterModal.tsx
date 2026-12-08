@@ -1,10 +1,10 @@
 // CHALLENGE FILTER MODAL
-// The filter sheet on the Explore tab: start-date range, categories, photo or video, entry fee,
+// The filter sheet on the Explore and Joined tabs: submission and voting dates, categories, photo or video, entry fee,
 // and distance from the user.
 //
 // The filters being edited are kept here in local state rather than applied as the user taps,
 // so nothing changes behind them while they are still choosing. Only Apply (or Reset) sends
-// anything back to Explore, which means Close leaves the list exactly as it was.
+// anything back to the tab, which means Close leaves the list exactly as it was.
 
 // KEY IMPORTS
 import DateSelector from '@/components/explore/DateSelector';
@@ -22,7 +22,7 @@ import {
     type ChallengeFilters,
     type MediaTypeFilter,
 } from '@/lib/challenge-filters';
-import { isValidChallengeDate } from '@/utils/challenge-dates';
+import { getDateFilterError } from '@/utils/challenge-dates';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
@@ -64,8 +64,10 @@ function Chip({label, selected, disabled, onPress}: {label: string; selected: bo
 
 export default function ChallengeFilterModal({filters, canFilterByDistance, onApply, onClose}: Props) {
     // Each filter starts from what is already applied, then is edited here until Apply
-    const [from, setFrom] = useState(filters.from);
-    const [through, setThrough] = useState(filters.through);
+    const [submissionsBegin, setSubmissionsBegin] = useState(filters.submissionsBegin);
+    const [submissionsEnd, setSubmissionsEnd] = useState(filters.submissionsEnd);
+    const [votingBegins, setVotingBegins] = useState(filters.votingBegins);
+    const [votingEnds, setVotingEnds] = useState(filters.votingEnds);
     const [mediaType, setMediaType] = useState<MediaTypeFilter>(filters.mediaType);
     const [maxDistanceMiles, setMaxDistanceMiles] = useState<number | null>(filters.maxDistanceMiles);
     const [error, setError] = useState<string | null>(null);
@@ -81,30 +83,29 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
     const priceRange = priceRangeFromSlider(priceMinIndex, priceMaxIndex);   // the handles as prices in cents
 
     // APPLY THE FILTERS
-    // Checks the dates make sense, then hands everything back to Explore.
+    // Checks the dates make sense, then hands everything back to the tab.
     function apply() {
         // STEP 1: Trim the dates. An empty string means "no limit", which is always allowed.
-        const range = {from: from.trim(), through: through.trim()};
+        const dates = {
+            submissionsBegin: submissionsBegin.trim(),
+            submissionsEnd: submissionsEnd.trim(),
+            votingBegins: votingBegins.trim(),
+            votingEnds: votingEnds.trim(),
+        };
 
-        // STEP 2: Refuse anything that isn't a real date, e.g. typed by hand on the web
-        if ([range.from, range.through].some((date) => date && !isValidChallengeDate(date))) {
-            setError('Select valid dates.');
+        // STEP 2: Refuse dates that could never match anything, e.g. a backwards range
+        const dateError = getDateFilterError(dates);
+        if (dateError) {
+            setError(dateError);
             return;
         }
 
-        // STEP 3: Refuse a backwards range, which could never match anything
-        //   Comparing "YYYY-MM-DD" as text works because that format sorts in date order.
-        if (range.from && range.through && range.from > range.through) {
-            setError('From must be on or before Through.');
-            return;
-        }
-
-        // STEP 4: Hand the filters back.
+        // STEP 3: Hand the filters back.
         //   Distance is dropped when the user's location isn't known, since there would be
         //   nothing to measure from and every challenge would be filtered out.
         //   With "free only" on, the price range is ignored when filtering, but kept here so
         //   switching it off again puts the handles back where they were.
-        onApply({...range,
+        onApply({...dates,
             mediaType,
             maxDistanceMiles: canFilterByDistance ? maxDistanceMiles : null,
             tags,
@@ -134,23 +135,39 @@ export default function ChallengeFilterModal({filters, canFilterByDistance, onAp
                                 </Pressable>
                             </View>
 
-                            {/* Date Picker Filter
-                                Each date limits the other's picker, so an impossible range
-                                can't be chosen in the first place. The check in apply() still
-                                runs, because the web build allows typing a date directly. */}
-                            <Text style={challengeFilterStyles.fieldLabel}>Start date from</Text>
+                            {/* Date Picker Filters
+                                Shows challenges whose submissions (or voting) begin on or after the
+                                first date and end on or before the second.
+                                Each date limits its partner's picker, so a backwards range can't be
+                                chosen in the first place. The check in apply() still runs, because
+                                the web build allows typing a date directly. */}
+                            <Text style={challengeFilterStyles.fieldLabel}>Submissions begin</Text>
                             <DateSelector
-                                label="Competition start date from"
-                                value={from}
-                                maximumDate={through || undefined}
-                                onChange={(value) => {setFrom(value); setError(null);}}
+                                label="Submissions begin"
+                                value={submissionsBegin}
+                                maximumDate={submissionsEnd || undefined}
+                                onChange={(value) => {setSubmissionsBegin(value); setError(null);}}
                             />
-                            <Text style={challengeFilterStyles.fieldLabel}>Start date through</Text>
+                            <Text style={challengeFilterStyles.fieldLabel}>Submissions end</Text>
                             <DateSelector
-                                label="Competition start date through"
-                                value={through}
-                                minimumDate={from || undefined}
-                                onChange={(value) => {setThrough(value); setError(null);}}
+                                label="Submissions end"
+                                value={submissionsEnd}
+                                minimumDate={submissionsBegin || undefined}
+                                onChange={(value) => {setSubmissionsEnd(value); setError(null);}}
+                            />
+                            <Text style={challengeFilterStyles.fieldLabel}>Voting begins</Text>
+                            <DateSelector
+                                label="Voting begins"
+                                value={votingBegins}
+                                maximumDate={votingEnds || undefined}
+                                onChange={(value) => {setVotingBegins(value); setError(null);}}
+                            />
+                            <Text style={challengeFilterStyles.fieldLabel}>Voting ends</Text>
+                            <DateSelector
+                                label="Voting ends"
+                                value={votingEnds}
+                                minimumDate={votingBegins || undefined}
+                                onChange={(value) => {setVotingEnds(value); setError(null);}}
                             />
 
                             {/* Tags

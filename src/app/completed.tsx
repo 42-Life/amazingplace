@@ -74,7 +74,7 @@ export default function CompletedScreen() {
                             Joined on: {new Date(challenge.joinedAt).toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'})}
                         </Text>
                         <Text style={challengeListStyles.participationTag}>
-                            Ended {formatChallengeDate(challenge.votingEndAt)}
+                            Ended {formatChallengeDate(challenge.voting_end_at)}
                         </Text>
                     </View>
                 )}

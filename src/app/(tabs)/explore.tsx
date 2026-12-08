@@ -1,7 +1,7 @@
 // EXPLORE SCREEN
 // Map and list of challenge locations. Tap a pin to see the challenge's details, swipe those to see nearby ones,
 // or long-press anywhere to create a new challenge on that spot.
-// Challenges can be filtered by start date, photo/video, and distance from the user.
+// Challenges can be filtered by submission and voting dates, photo/video, and distance from the user.
 
 // KEY IMPORTS
 import TextInput from '@/components/KeyboardTextInput';

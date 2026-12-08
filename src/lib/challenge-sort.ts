@@ -68,7 +68,7 @@ const SORT_KEYS: Record<ChallengeSortField, (challenge: ChallengeLocation) => nu
 };
 
 // MAIN FUNCTION: returns the challenges in the chosen order (or untouched if no sort is chosen)
-export function sortChallenges(challenges: ChallengeLocation[], sort: ChallengeSort | null): ChallengeLocation[] {
+export function sortChallenges<T extends ChallengeLocation>(challenges: T[], sort: ChallengeSort | null): T[] {
     // STEP 1: no sort chosen, so keep the order as it is
     if (!sort) return challenges;
 
