@@ -1,3 +1,10 @@
+// STYLES
+// The app's shared styles, one StyleSheet per screen or component (e.g. challengeListStyles,
+// accountStyles), all built from the colours and sizes in theme.ts. A few small components keep
+// their styles in their own file instead.
+// StyleSheet.create checks the styles once and lets React Native pass them around by reference,
+// rather than rebuilding style objects on every render.
+
 import { StyleSheet } from "react-native"
 import {theme} from "@/constants/theme";
 

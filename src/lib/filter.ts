@@ -1,8 +1,13 @@
+// SEARCH AND DATE FILTER
+// searchChallengesByName: the Explore search bar, which asks the database.
+// filterChallengesByStartDate: the date part of the filters, applied on the phone (see challenge-filters.ts).
+
 import type {ChallengeLocation} from '@/constants/types';
 import {supabase} from '@/lib/supabase';
 import {CHALLENGE_FIELDS} from '@/lib/challenges';
 import {getChallengeDate, isValidChallengeDate} from '@/utils/challenge-dates';
 
+// The start date range, as YYYY-MM-DD. '' on either end means no limit on that side.
 export type ChallengeStartDateFilter = {from: string; through: string};
 
 // Filter start_at by calendar date, including both ends of the range.
@@ -33,9 +38,15 @@ export async function searchChallengesByName(name: string): Promise<ChallengeLoc
     if (!query) return [];
 
     // Treat SQL pattern characters in the search text as literal characters.
+    //   In ilike, % means "anything" and _ means "any one character", so a search for "50%" would
+    //   otherwise match far too much. A backslash in front makes each one mean itself.
     const escapedQuery = query.replace(/[\\%_]/g, '\\$&');
     // Quote values so punctuation cannot change the PostgREST filter structure.
+    //   .or() takes one string of comma-separated conditions, so a comma or bracket typed into
+    //   the search box could otherwise split or break it. JSON.stringify wraps the value in quotes.
     // English text search stems words and ignores common words such as "the".
+    //   plfts is Postgres full-text search: "running dogs" also matches "run" and "dog".
+    // The two are joined with .or(): a challenge matches if either the title or the description does.
     const filters = [
         `title.ilike.${JSON.stringify(`%${escapedQuery}%`)}`,
         `description.plfts(english).${JSON.stringify(query)}`,

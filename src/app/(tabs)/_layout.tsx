@@ -1,3 +1,9 @@
+// TABS LAYOUT
+// The bottom tab bar. Every file in src/app/(tabs)/ is one tab; the brackets in the folder name
+// make it a route group, so "(tabs)" doesn't appear in the URLs (/explore, not /(tabs)/explore).
+// The tabs' names, titles and icons come from TABS in src/constants/types.ts, so adding a tab
+// means adding a file here and an entry there.
+
 // KEY IMPORTS
 import { TABS } from '@/constants/types'    // list of tabs
 import {Tabs} from 'expo-router';

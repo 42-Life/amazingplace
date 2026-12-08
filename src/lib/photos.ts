@@ -195,6 +195,8 @@ export async function fetchChallengeSubmissions(challengeId: string): Promise<{p
             accounts: {username: string} | null;
         }[], {merge: false}>();
     if (error) throw error;
+    // Own entries to the front: true - false is 1, so an own entry sorts before anyone else's.
+    //   JavaScript's sort is stable (equal items keep their order), so each group stays newest first.
     const photos = (data ?? []).map((row) => ({
         id: row.id,
         imageUrl: getMediaUrl(row.media_type, row.image_path),

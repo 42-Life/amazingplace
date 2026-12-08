@@ -1,5 +1,24 @@
--- Returns the accounts.id of the signed-in user.
--- Used as the default for submissions.account_id and in RLS policies.
+-- FUNCTIONS AND TRIGGER FUNCTIONS
+-- Shared by the tables' row level security (RLS) policies and triggers. The triggers themselves
+-- are created next to their tables (challenges.sql, submissions.sql, votes.sql, comments.sql, auth.sql).
+--
+-- Terms used below:
+--   stable            the result can't change within one query, so Postgres may call it once per
+--                     statement instead of once per row. Matters because policies run on every row.
+--   security definer  runs with the privileges of the function's owner instead of the caller's,
+--                     so it can read rows the caller's own policies would hide. Used sparingly.
+--   set search_path   pins which schema unqualified names like "accounts" resolve to. Without it,
+--                     a security definer function could be tricked into using a look-alike table.
+--
+-- Keep comments out of function bodies: a body must match its migration exactly, or the next
+-- declarative sync re-creates the function for no reason.
+
+-- WHO IS SIGNED IN?
+-- Returns the accounts.id of the signed-in user (null if nobody is).
+-- auth.uid() gives the login's id from the request's token; every table points at accounts.id
+-- instead, so this does the lookup. Used as the default for account_id columns, so a row is
+-- automatically filled in as the person inserting it, and in almost every RLS policy.
+-- security definer so the lookup always works, whatever policies apply to accounts.
 create or replace function public.current_account_id()
 returns uuid
 language sql
@@ -10,7 +29,11 @@ as $$
     select id from public.accounts where auth_user_id = auth.uid()
 $$;
 
--- Creates an accounts row when a new auth user signs up.
+-- NEW SIGN-UP -> NEW ACCOUNT ROW
+-- Runs after Supabase creates a login (trigger on_auth_user_created, in auth.sql) and creates the
+-- matching accounts row, using the username the app sent along as sign-up metadata.
+-- security definer because the insert happens as Supabase's auth service, which has no rights of its
+-- own on public.accounts. If the insert fails (e.g. the username is taken) the whole sign-up fails.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -27,12 +50,6 @@ $$;
 grant all on function public.current_account_id() to anon, authenticated, service_role;
 grant all on function public.handle_new_user() to anon, authenticated, service_role;
 
--- Enforce edit rules on the server too, including when a form stays open overnight.
--- The entry end date locks once entries close, and the voting end date once voting closes.
--- The entry fee is fixed at creation, like the radius and media type. Letting a creator
--- raise it afterwards would change the deal for everyone who already paid to get in.
--- (Keep comments out of the function body: the body must match the migration exactly,
--- or the next declarative sync re-creates the function for no reason.)
 -- "Today" for challenge dates: the calendar day in Boston, where every challenge so far is.
 -- current_date is UTC, which would close entries at 7 pm Eastern on the last day.
 create or replace function public.challenge_today()
@@ -81,6 +98,20 @@ begin
 end;
 $$;
 
+-- CHALLENGE EDIT RULES (trigger: before update on challenges)
+-- Enforce edit rules on the server too, including when a form stays open overnight.
+-- The same rules as validateChallengeEdits in src/lib/challenges.ts; this copy is the one that
+-- actually protects the data, since a modified or out-of-date app could skip the app's checks.
+--   - id, creation time, radius, media type and entry fee can never change. The entry fee is fixed
+--     at creation, like the radius and media type: letting a creator raise it afterwards would
+--     change the deal for everyone who already paid to get in.
+--   - Title and description keep their length limits.
+--   - The entry end date locks once entries close, and the voting end date once voting closes.
+--   - The start date and location lock once the challenge has begun.
+--   - start <= entries close < voting ends, always.
+-- "is distinct from" is used rather than <> because it treats null as a value, so a change from
+-- null to something (or back) still counts as a change. Raising an exception cancels the update,
+-- and the app shows the message.
 create or replace function public.validate_challenge_edit()
 returns trigger
 language plpgsql

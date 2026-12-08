@@ -29,22 +29,32 @@ type Props = {
 };
 
 export default function ZoomableImage({imageUrl, width, height: availableHeight, onZoomChange, onDoubleTap}: Props) {
-    const height = Math.max(1, availableHeight);
-    const [naturalSize, setNaturalSize] = useState<{width: number; height: number} | null>(null);
+    const height = Math.max(1, availableHeight);   // never 0, so the maths below can't divide by zero
+    const [naturalSize, setNaturalSize] = useState<{width: number; height: number} | null>(null);   // the photo's own pixel size, once loaded
     const [error, setError] = useState(false);
-    const [attempt, setAttempt] = useState(0);
+    const [attempt, setAttempt] = useState(0);     // bumped by "Try again", which remounts the image to reload it
+    // The photo's size on screen at normal zoom: as large as fits on the stage without cropping
     const image = naturalSize ? fitImage(naturalSize.width, naturalSize.height, width, height) : {width, height};
+
+    // GESTURE STATE
+    //   Shared values live on the UI thread, where the gesture callbacks below run as "worklets".
+    //   Updating them moves the photo every frame without a React re-render, which is what keeps
+    //   pinching smooth. (React state would round-trip through the JS thread on every finger move.)
+    //   x and y are how far the photo's centre has moved from the stage's centre, in screen points.
     const scale = useSharedValue(1);
     const x = useSharedValue(0);
     const y = useSharedValue(0);
-    const startScale = useSharedValue(1);
-    const anchorX = useSharedValue(0);
-    const anchorY = useSharedValue(0);
+    const startScale = useSharedValue(1);   // the zoom when the current pinch began
+    const anchorX = useSharedValue(0);      // the point of the photo under the fingers when the pinch began,
+    const anchorY = useSharedValue(0);      //   measured from the photo's centre at normal size (see onActivate)
     const pinching = useSharedValue(false);
 
     // Dragging only moves the photo while it is zoomed; otherwise the touch belongs to the page's scrolling
     const canDrag = useDerivedValue(() => scale.get() > 1);
 
+    // Tell the page whenever "zoomed" flips, so it can stop scrolling while the photo is being moved.
+    //   The first function runs on the UI thread every frame; the second only when its answer changes.
+    //   scheduleOnRN hops back to the JS thread, because onZoomChange sets React state in the page.
     useAnimatedReaction(
         () => scale.get() > 1 || pinching.get(),
         (next, previous) => {
@@ -52,20 +62,33 @@ export default function ZoomableImage({imageUrl, width, height: availableHeight,
         },
     );
 
+    // PINCH TO ZOOM, centred on the fingers
+    //   The goal: the bit of photo that was under the fingers when the pinch started stays under
+    //   them as the zoom changes (like zooming a map), rather than zooming into the middle.
     const pinch = usePinchGesture({
         enabled: !!naturalSize && !error,
+        // Pinch starts: work out which point of the photo is under the fingers.
+        //   focalX/Y is the midpoint between the fingers, from the stage's top-left corner.
+        //   Subtracting width/2 makes it relative to the stage's centre; subtracting x undoes the
+        //   current pan; dividing by scale undoes the current zoom. What's left is that point's
+        //   position on the photo at normal size, which doesn't change during the pinch.
         onActivate: (event) => {
             pinching.set(true);
             startScale.set(scale.get());
             anchorX.set((event.focalX - width / 2 - x.get()) / scale.get());
             anchorY.set((event.focalY - height / 2 - y.get()) / scale.get());
         },
+        // Fingers move: event.scale is how far they've spread since the start (2 = twice as far apart).
+        //   Clamp the new zoom between 1x and MAX_ZOOM, then place the photo so the anchor point
+        //   (now drawn anchor * next from the photo's centre) lands back under the fingers.
+        //   boundImageOffset stops it being dragged so far that the stage shows empty space.
         onUpdate: (event) => {
             const next = Math.max(1, Math.min(MAX_ZOOM, startScale.get() * event.scale));
             scale.set(next);
             x.set(boundImageOffset(event.focalX - width / 2 - anchorX.get() * next, image.width, width, next));
             y.set(boundImageOffset(event.focalY - height / 2 - anchorY.get() * next, image.height, height, next));
         },
+        // Fingers lift: nearly back to normal size counts as normal, so the page can scroll again
         onFinalize: () => {
             if (scale.get() < SNAP_BACK_BELOW) {
                 scale.set(1);
@@ -75,6 +98,8 @@ export default function ZoomableImage({imageUrl, width, height: availableHeight,
             pinching.set(false);
         },
     });
+    // DRAG TO LOOK AROUND while zoomed. changeX/Y is how far the finger moved since the last frame.
+    //   Only one finger: with two, the pinch above is already placing the photo.
     const pan = usePanGesture({
         enabled: canDrag,
         averageTouches: true,
@@ -92,7 +117,10 @@ export default function ZoomableImage({imageUrl, width, height: availableHeight,
         runOnJS: true,
         onActivate: () => onDoubleTap?.(),
     });
+    // All three may run at once (e.g. pinching while dragging), rather than the first one to start winning
     const gestures = useSimultaneousGestures(pinch, pan, doubleTap);
+    // Move first, then zoom: scale works around the view's centre, which is why x and y are
+    //   measured from the centre throughout.
     const transform = useAnimatedStyle(() => ({transform: [{translateX: x.get()}, {translateY: y.get()}, {scale: scale.get()}]}));
 
     return (

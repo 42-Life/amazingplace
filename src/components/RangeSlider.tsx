@@ -99,6 +99,9 @@ export default function RangeSlider({minIndex, maxIndex, stepCount, onChange, ge
     const responders = slider.responders;
 
     // STEP 3: Where each step sits across the slider
+    //   The handles' centres can't go right to the edges (half a handle would hang off), so the
+    //   usable track is the width minus one handle, starting half a handle in. Step i sits
+    //   i / lastIndex of the way along it: step 0 at the left end, the last step at the right.
     const lastIndex = Math.max(stepCount - 1, 1);
     const usableWidth = Math.max(width - THUMB_SIZE, 1);
     const positionOf = (index: number) => THUMB_SIZE / 2 + (index / lastIndex) * usableWidth;

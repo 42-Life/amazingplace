@@ -63,7 +63,7 @@ export default function ExploreScreen() {
     const [searchQuery, setSearchQuery] = useState('');
     const [searchDraft, setSearchDraft] = useState('');
     const [filtersVisible, setFiltersVisible] = useState(false);
-    const [sort, setSort] = useState<ChallengeSort | null>(null); // // null means no sorting has been applied.
+    const [sort, setSort] = useState<ChallengeSort | null>(null); // null means no sorting has been applied
 
     // FILTER STATE
     // STEP 1: the current filter settings (dates, photo/video, distance)
@@ -79,15 +79,29 @@ export default function ExploreScreen() {
     const userCoordinateRef = useRef<LatLng | null>(null);
     useEffect(() => {userCoordinateRef.current = userCoordinate;}, [userCoordinate]);
 
-    const mapRef = useRef<MapView>(null);
+    const mapRef = useRef<MapView>(null);   // lets code move the map (animateToRegion) instead of only the user
+
+    // CACHE OF THE UNSEARCHED LIST
+    //   The full list of challenges, kept after the first load so clearing a search can show it
+    //   again instantly instead of fetching it a second time. It's stamped with the day it was
+    //   loaded, because fetchChallenges only returns challenges whose voting hasn't ended: after
+    //   midnight some of them may have closed, so a cache from yesterday is thrown away.
+    //   Refs rather than state because changing them should never redraw the screen by itself.
     const defaultChallenges = useRef<ChallengeLocation[] | null>(null);
     const defaultChallengesDate = useRef<string | null>(null);
+
+    // STALE RESPONSE GUARD
+    //   Bumped every time a new search, refresh or clear starts. Each load remembers the number it
+    //   started with and throws its result away if the number has moved on since. Without this, a
+    //   slow first search could finish after a fast second one and overwrite the newer results.
     const searchVersion = useRef(0);
+
+    // Where the map was last left, so switching to the list and back doesn't reset the view
     const [lastMapRegion, setLastMapRegion] = useState<Region | null>(null);
 
     // Location useStates
     const [selectedLocation, setSelectedLocation] = useState<ChallengeLocation | null>(null);
-    const [locations, setLocations] = useState<ChallengeLocation[]>([]);   // empty list by default. Should pull from Supabase in actuality
+    const [locations, setLocations] = useState<ChallengeLocation[]>([]);   // every loaded challenge (or search result), before filters
     // STEP 6: the challenges actually shown, recalculated whenever the list, filters or user position change
     const visibleLocations = useMemo(
         () => applyChallengeFilters(locations, filters, userCoordinate),
@@ -109,6 +123,9 @@ export default function ExploreScreen() {
     //   While set, the create-challenge form is open with this spot already chosen.
     const [draftCoordinate, setDraftCoordinate] = useState<LatLng | null>(null);
 
+    // FOCUS A CHALLENGE: select it and fly the map in close to its pin (or just clear the selection).
+    //   useCallback keeps this the same function between renders, because the load effect below
+    //   lists it as a dependency and would otherwise re-run (and re-fetch) on every render.
     const focusChallenge = useCallback((challenge: ChallengeLocation | null) => {
         setSelectedLocation(challenge);
         if (!challenge) return;
@@ -173,7 +190,7 @@ export default function ExploreScreen() {
                     };
                 }
             } catch (err) {
-                // runs when permission granted, but couldn't access location. Uses fallback.
+                // The permission request or the GPS read failed. The map still opens, on the fallback spot.
                 console.error("Could not get user location: ", err);
             }
             // STEP 4: Set the intial location to the region assigned
@@ -244,13 +261,19 @@ export default function ExploreScreen() {
                 setErrorMessage(null);
 
                 // Step 2: get challenges
+                //   2a. Forget a cached list from an earlier day (see CACHE OF THE UNSEARCHED LIST above)
                 const today = getChallengeDate();
                 if (defaultChallengesDate.current !== today) defaultChallenges.current = null;
+                //   2b. A search always asks the database. No search uses the cached list if there
+                //       is one, and only fetches when there isn't.
                 const challenges = searchQuery
                     ? await searchChallengesByName(searchQuery)
                     : defaultChallenges.current ?? await fetchChallenges();
                 // Step 3: set challenges
+                //   Drop the result if the screen has closed, or if a newer search/refresh started
+                //   while this one was waiting (see STALE RESPONSE GUARD above)
                 if (!isMounted || version !== searchVersion.current) return;
+                //   Only the unsearched list is worth caching; search results change with the query
                 if (!searchQuery) {
                     defaultChallenges.current = challenges;
                     defaultChallengesDate.current = today;
@@ -262,8 +285,8 @@ export default function ExploreScreen() {
                 if (searchQuery) focusChallenge(matches[0] ?? null);
             }
             catch (err) {
-                // Error handling -- display error to inform developers that challengers weren't loaded. Display error for users also
-                console.error("Could not log challenges from Supabase:", err);
+                // Log the details for developers, and show users a short message with a retry
+                console.error("Could not load challenges from Supabase:", err);
                 if (isMounted && version === searchVersion.current) setErrorMessage("Could not load challenges. Please try again.");
             } finally {
                 if (isMounted && version === searchVersion.current) setIsLoading(false);
@@ -276,6 +299,9 @@ export default function ExploreScreen() {
 
     }, [reloadCount, searchQuery, focusChallenge]);
 
+    // REFRESH BUTTON (and the list's "Try again")
+    //   Empties the cache so the next load really goes to the database, bumps the version so any
+    //   load still in flight is ignored, then bumps reloadCount, which is what re-runs the load effect.
     const refreshChallenges = () => {
         Keyboard.dismiss();
         defaultChallenges.current = null;
@@ -286,6 +312,9 @@ export default function ExploreScreen() {
         setReloadCount((count) => count + 1);
     };
 
+    // SEARCH SUBMITTED (the keyboard's search key)
+    //   Setting searchQuery re-runs the load effect, which asks the database for matches.
+    //   reloadCount is bumped too, so searching the same text twice still runs a fresh search.
     const submitSearch = (text: string) => {
         searchVersion.current += 1;
         Keyboard.dismiss();
@@ -296,6 +325,10 @@ export default function ExploreScreen() {
         setDraftCoordinate(null);
     };
 
+    // CLEAR SEARCH: back to every challenge, keeping any filters that are on
+    //   If today's full list is cached it's shown straight away with no spinner; otherwise
+    //   clearing searchQuery re-runs the load effect, which fetches it. The map flies back to
+    //   where it started.
     const clearSearchResults = () => {
         searchVersion.current += 1;
         Keyboard.dismiss();
@@ -315,8 +348,7 @@ export default function ExploreScreen() {
         if (initialRegion) mapRef.current?.animateToRegion(initialRegion, 400);
     };
 
-    // Tap Handler: Used for setting new challenge locations
-    // TODO: Implement error handling; forbid setting challenges in certain locations potentially? Strech goal.
+    // TAP A PIN: select that challenge, which shows its card at the bottom of the map
     const handleMarkerPress = (location: ChallengeLocation) => {
         setSelectedLocation(location);
     }
@@ -347,6 +379,14 @@ export default function ExploreScreen() {
         setDraftCoordinate(null);
     }
 
+    // MAP PINS: one dot per challenge, orange for the selected one and teal for the rest
+    //   SetMarkers and DisplayChallengeInfoCard below are called as plain functions ({SetMarkers(...)}),
+    //   not rendered as components (<SetMarkers />). Because they're defined inside ExploreScreen, each
+    //   render makes brand-new functions; used as components, React would treat every one as a
+    //   different component type and rebuild all the markers from scratch on every redraw.
+    //   tracksViewChanges keeps each marker redrawing its custom view, so the colour updates when
+    //   the selection changes (at some cost in speed with many pins).
+    //   stopPropagation stops the tap also reaching the map's onPress, which would deselect it again.
     function SetMarkers(locations:ChallengeLocation[], selectedLocation:ChallengeLocation|null) {
         return (locations.map((location:ChallengeLocation) =>
             {
@@ -378,6 +418,7 @@ export default function ExploreScreen() {
         )
     }
 
+    // CHALLENGE CARD: title, description, preview photo and a button into the challenge, for the selected pin
     function DisplayChallengeInfoCard() {
         // Hidden while a new challenge is being written, so the two popups can't overlap
         if (!selectedLocation || draftCoordinate) return null;
@@ -415,8 +456,8 @@ export default function ExploreScreen() {
                 {/* STEP 1: list view, using the combined "any filter on" flag for its empty message */}
                 {viewMode === 'list' && (
                     <ChallengeList
-                        challenges={sortedVisibleLocations} // Now SORTED set of locations. Changed from just being visibleLocations
-                        hasDateFilter={hasActiveFilters}
+                        challenges={sortedVisibleLocations}   // filtered, then sorted (sorting only applies to the list)
+                        hasDateFilter={hasActiveFilters}       // despite the name, true when ANY filter is on: it picks the "no matches" wording
                         searchQuery={searchQuery}
                         isLoading={isLoading}
                         errorMessage={errorMessage}
@@ -535,7 +576,6 @@ export default function ExploreScreen() {
                             onPress={clearSearchResults}
                             style={({pressed}) => [styles.clearResultsButton, pressed && styles.pressed]}
                         >
-                            {/* <Ionicons name="close-outline" size={20} color={colors.text} /> */}
                             <Text style={styles.clearResultsText}>Clear search</Text>
                         </Pressable>
                     </View>

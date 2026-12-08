@@ -574,7 +574,11 @@ export default function CreateChallengeForm({fixedCoordinate, onCreated, onCance
                 </View>
             </View>
 
-            {/* BODY: changes with the step */}
+            {/* BODY: changes with the step.
+                The steps are called as plain functions, not rendered as <DetailsStep />. They're defined
+                inside this component, so every render creates them afresh; as components, React would
+                see a new component type each time and rebuild the step, which would close the keyboard
+                after every letter typed. Called as functions, their output is just part of this form. */}
             {step === 1 && DetailsStep()}
             {step === 2 && LocationStep()}
             {step === 3 && ReviewStep()}
