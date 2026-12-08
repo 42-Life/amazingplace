@@ -109,8 +109,6 @@ export default function AccountScreen() {
                             <PermissionsSection />
 
                             {/* 5. PROFILE SETTINGS */}
-
-                            {/* 5. PROFILE SETTINGS */}
                             <Text style={accountStyles.sectionTitle}>Profile</Text>
 
                             <View style={accountStyles.card}>

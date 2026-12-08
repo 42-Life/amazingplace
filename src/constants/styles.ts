@@ -829,6 +829,11 @@ export const accountStyles = StyleSheet.create({
         fontSize: 14, fontWeight: '600',
         color: colors.buttonIconColor,
     },
+    secondaryAction: {
+        minHeight: 36, paddingHorizontal: 14, justifyContent: 'center',
+        borderRadius: 18, borderWidth: 0,
+        backgroundColor: colors.danger,
+    },
     hint: {fontSize: 13, color: colors.inactive, marginTop: 6},
 
     // Profile settings
