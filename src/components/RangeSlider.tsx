@@ -5,7 +5,7 @@
 // Built from core React Native, so it adds no dependency.
 
 // KEY IMPORTS
-import {useRef, useState, type MutableRefObject} from 'react';
+import {useLayoutEffect, useState} from 'react';
 import {PanResponder, View, type LayoutChangeEvent, type PanResponderInstance} from 'react-native';
 // Internal imports
 import {rangeSliderStyles as styles} from '@/constants/styles';
@@ -20,8 +20,8 @@ const MIN_GAP_STEPS = 1;
 
 type Thumb = 'min' | 'max';
 
-// What the drag handlers need to know. Kept in a ref so the handlers, which are created only once,
-// always see the latest values rather than the ones from the first render.
+// What the drag handlers need to know. They read it through getLatest so the handlers,
+// which are created only once, always see the latest values rather than the ones from the first render.
 type Latest = {
     minIndex: number;
     maxIndex: number;
@@ -32,28 +32,28 @@ type Latest = {
 };
 
 // DRAG HANDLER FOR ONE HANDLE
-function createThumbResponder(
-    thumb: Thumb,
-    latest: MutableRefObject<Latest>,
-    dragStart: MutableRefObject<Record<Thumb, number>>,
-): PanResponderInstance {
+function createThumbResponder(thumb: Thumb, getLatest: () => Latest): PanResponderInstance {
+    // The step this handle was on when the finger went down. Only this handle's drag uses it.
+    let dragStart = 0;
+
     return PanResponder.create({
         // STEP 1: Take over the touch as soon as a finger lands on the handle (unless the slider is switched off)
-        onStartShouldSetPanResponder: () => !latest.current.disabled,
-        onMoveShouldSetPanResponder: () => !latest.current.disabled,
+        onStartShouldSetPanResponder: () => !getLatest().disabled,
+        onMoveShouldSetPanResponder: () => !getLatest().disabled,
         // The modal scrolls up and down, so don't let it steal the touch part-way through a drag
         onPanResponderTerminationRequest: () => false,
 
         // STEP 2: Remember which step the handle was on when the finger went down
         onPanResponderGrant: () => {
-            dragStart.current[thumb] = thumb === 'min' ? latest.current.minIndex : latest.current.maxIndex;
+            const {minIndex, maxIndex} = getLatest();
+            dragStart = thumb === 'min' ? minIndex : maxIndex;
         },
 
         // STEP 3: As the finger moves, work out which step is nearest, and keep the handles apart
         onPanResponderMove: (_event, gesture) => {
-            const {minIndex, maxIndex, stepCount, width, onChange} = latest.current;
+            const {minIndex, maxIndex, stepCount, width, onChange} = getLatest();
             const stepWidth = Math.max(width - THUMB_SIZE, 1) / Math.max(stepCount - 1, 1);
-            const target = Math.round(dragStart.current[thumb] + gesture.dx / stepWidth);
+            const target = Math.round(dragStart + gesture.dx / stepWidth);
 
             if (thumb === 'min') {
                 const next = Math.max(0, Math.min(target, maxIndex - MIN_GAP_STEPS));
@@ -67,19 +67,36 @@ function createThumbResponder(
 }
 
 
+// BOTH HANDLES, WITH THE LATEST VALUES THEY READ
+// Made once per slider. update() swaps in the newest props after every render.
+function createSlider(initial: Latest) {
+    let latest = initial;
+    const getLatest = () => latest;
+    return {
+        responders: {
+            min: createThumbResponder('min', getLatest),
+            max: createThumbResponder('max', getLatest),
+        },
+        update(next: Latest) {
+            latest = next;
+        },
+    };
+}
+
+
 // MAIN FUNCTION
 export default function RangeSlider({minIndex, maxIndex, stepCount, onChange, getLabel, minThumbLabel, maxThumbLabel, disabled = false}: RangeSliderProps) {
     // STEP 1: How wide the slider is on screen (measured once it has been drawn)
     const [width, setWidth] = useState(0);
 
     // STEP 2: Keep the latest values where the drag handlers can see them, and make one handler per handle
-    const latest = useRef<Latest>({minIndex, maxIndex, stepCount, width, disabled, onChange});
-    latest.current = {minIndex, maxIndex, stepCount, width, disabled, onChange};
-    const dragStart = useRef<Record<Thumb, number>>({min: 0, max: 0});
-    const [responders] = useState(() => ({
-        min: createThumbResponder('min', latest, dragStart),
-        max: createThumbResponder('max', latest, dragStart),
-    }));
+    //   The values are swapped in after each render rather than during it, since a render must not
+    //   change anything outside itself. useLayoutEffect, not useEffect, so they're current before the next touch.
+    const [slider] = useState(() => createSlider({minIndex, maxIndex, stepCount, width, disabled, onChange}));
+    useLayoutEffect(() => {
+        slider.update({minIndex, maxIndex, stepCount, width, disabled, onChange});
+    });
+    const responders = slider.responders;
 
     // STEP 3: Where each step sits across the slider
     const lastIndex = Math.max(stepCount - 1, 1);

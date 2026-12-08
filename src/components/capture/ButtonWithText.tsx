@@ -1,5 +1,5 @@
 // Key imports
-import {Pressable, Text, type StyleProp, type ViewStyle} from 'react-native';
+import {Pressable, Text} from 'react-native';
 import {theme} from '@/constants/theme';
 import {photoCaptureStyles} from '@/constants/styles';
 import {TextButtonProps} from "@/constants/types";

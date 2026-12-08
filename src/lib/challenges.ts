@@ -2,13 +2,12 @@
 // Everything the app needs to let a signed-in user create a new challenge.
 
 // KEY IMPORTS
-import type { ChallengeLocation } from '@/constants/types';
+import type { ChallengeLocation, ChallengeTagId } from '@/constants/types';
 import { supabase } from '@/lib/supabase';
 import { fetchMyAccount } from '@/lib/accounts';
 import { deleteChallengePreview, uploadChallengePreview } from '@/lib/challenge-previews';
 import { getChallengeDate, isValidChallengeDate } from '@/utils/challenge-dates';
 import { normalizeChallengeTags } from '@/utils/challenge-tags';
-import {type ChallengeTagId} from '@/constants/types';
 import { MAX_PRICE_CENTS, MIN_PRICE_CENTS, formatPrice, isValidPriceCents } from '@/utils/price';
 
 

@@ -40,7 +40,7 @@ import {
 } from "react-native";
 
 // Challenge Sort Imports
-import { CHALLENGE_SORT_OPTIONS, sortChallenges,} from '@/lib/challenge-sort';
+import { sortChallenges } from '@/lib/challenge-sort';
 
 // CONSTANTS FOR MAP
 // Initial Location: BU College of Arts and Sciences

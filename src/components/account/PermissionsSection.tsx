@@ -4,7 +4,7 @@
 // Settings app, so those rows send the user there. The status refreshes when they come back.
 
 // KEY IMPORTS
-import {useCallback, useEffect, useState, type ComponentProps} from 'react';
+import {useEffect, useState, type ComponentProps} from 'react';
 import {AppState, Linking, Pressable, Text, View} from 'react-native';
 import {Camera} from 'expo-camera';
 import * as Location from 'expo-location';
@@ -49,30 +49,38 @@ type Props = {
     hideHint?: boolean;     // the onboarding tutorial leaves out the "how to turn it off" note
 };
 
+// Read every permission's current answer. One that can't be read is left out (and shows as "Not asked yet").
+async function readAllPermissions(): Promise<Record<string, PermissionState>> {
+    const entries = await Promise.all(PERMISSIONS.map(async (p) => {
+        try {
+            return [p.key, await p.get()] as const;
+        } catch (err) {
+            console.error(`Could not read ${p.key} permission: `, err);
+            return null;
+        }
+    }));
+    return Object.fromEntries(entries.filter((e): e is readonly [string, PermissionState] => e !== null));
+}
+
 export default function PermissionsSection({hideHint}: Props) {
     const [states, setStates] = useState<Record<string, PermissionState>>({});
 
-    // Read every permission's current answer
-    const refresh = useCallback(async () => {
-        const entries = await Promise.all(PERMISSIONS.map(async (p) => {
-            try {
-                return [p.key, await p.get()] as const;
-            } catch (err) {
-                console.error(`Could not read ${p.key} permission: `, err);
-                return null;
-            }
-        }));
-        setStates(Object.fromEntries(entries.filter((e): e is readonly [string, PermissionState] => e !== null)));
-    }, []);
-
-    // Read on open, and again whenever the app returns from the Settings app
+    // Read on open, and again whenever the app returns from the Settings app.
+    //   `active` stops a read that finishes after the section has closed from updating it.
     useEffect(() => {
+        let active = true;
+        const refresh = () => readAllPermissions().then((next) => {
+            if (active) setStates(next);
+        });
         refresh();
         const sub = AppState.addEventListener('change', (state) => {
             if (state === 'active') refresh();
         });
-        return () => sub.remove();
-    }, [refresh]);
+        return () => {
+            active = false;
+            sub.remove();
+        };
+    }, []);
 
     // Allow (shows the prompt) or Manage / Open Settings (jumps to the Settings app)
     async function handlePress(p: PermissionConfig) {
