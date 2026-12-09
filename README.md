@@ -126,6 +126,11 @@ filming. The database stores where each entry was taken but does not compare it 
 To test a challenge from somewhere else, set `ENFORCE_CAPTURE_RADIUS` to `false` in that file,
 and set it back before committing.
 
+## Creators can't enter their own challenges
+
+This goes for free and paid challenges. The `has_challenge_access()` database function refuses the
+submission, and the challenge screen shows creators a note instead of the entry button.
+
 ## One entry per person
 
 Each account can submit to a challenge once. The `submissions_account_challenge_key` constraint

@@ -4,6 +4,7 @@
 // KEY IMPORTS
 import type { ChallengeLocation, MediaType, PhotoLocation } from '@/constants/types';
 import { fetchMyAccount } from '@/lib/accounts';
+import { isMyChallenge } from '@/lib/challenges';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { supabase } from '@/lib/supabase';
 import { formatChallengeDate, getChallengePhase } from '@/utils/challenge-dates';
@@ -139,6 +140,11 @@ export async function uploadSubmission(
     const {data: {session}} = await supabase.auth.getSession();
     const user = session?.user;
     if (!user) throw new Error('Please sign in first.');
+
+    //   Creators can't enter their own challenge. The database refuses it too; checking here saves uploading the file first
+    if (await isMyChallenge(challengeId)) {
+        throw new SubmissionError("You created this challenge, so you can't enter it.");
+    }
 
     //   One entry per person. The database refuses a second one too; checking here saves uploading the file first
     const existing = await fetchMyChallengeSubmission(challengeId);

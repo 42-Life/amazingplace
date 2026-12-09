@@ -6,6 +6,8 @@
 // only the first half of the lock: the database refuses the submission itself unless the
 // fee has been confirmed, so a user who skips past this screen still gets nowhere.
 //
+// Creators can't enter their own challenge, so they see a note instead of the button.
+//
 // Once a challenge is over the page is view-only: no entering and no voting.
 
 // KEY IMPORTS
@@ -25,7 +27,7 @@ import { challengeDetailStyles as styles } from '@/constants/styles';
 import { theme } from '@/constants/theme';
 import type { ChallengeLocation } from '@/constants/types';
 import { useChallengeEntry } from '@/hooks/use-challenge-entry';
-import { fetchChallengeById } from '@/lib/challenges';
+import { fetchChallengeById, isMyChallenge } from '@/lib/challenges';
 import { fetchMyChallengeSubmission } from '@/lib/photos';
 import { isPaidChallenge } from '@/lib/payments';
 import { formatPrice } from '@/utils/price';
@@ -42,6 +44,7 @@ export default function ChallengeScreen() {
 
     const [challenge, setChallenge] = useState<ChallengeLocation | null>(null);
     const [hasEntered, setHasEntered] = useState(false);         // true once this user has submitted (one entry per person)
+    const [isCreator, setIsCreator] = useState(false);           // true if this user made the challenge, so they can't enter it
 
     // Loading useStates:
     const [isLoading, setIsLoading] = useState(true);
@@ -58,17 +61,22 @@ export default function ChallengeScreen() {
                 setIsLoading(true);
                 setErrorMessage(null);
 
-                // Step 2: get the challenge, and whether this user has already entered it
-                //   If that second check fails, show the challenge anyway: a repeat entry is refused on submit
-                const [result, mySubmission] = await Promise.all([
+                // Step 2: get the challenge, whether this user has already entered it, and whether they made it
+                //   If either check fails, show the challenge anyway: an entry that isn't allowed is refused on submit
+                const [result, mySubmission, isMine] = await Promise.all([
                     fetchChallengeById(id),
                     fetchMyChallengeSubmission(id).catch((err) => {
                         console.error("Could not check for an existing entry:", err);
                         return null;
                     }),
+                    isMyChallenge(id).catch((err) => {
+                        console.error("Could not check who made this challenge:", err);
+                        return false;
+                    }),
                 ]);
                 if (!isMounted) return;
                 setHasEntered(mySubmission !== null);
+                setIsCreator(isMine);
 
                 // Step 3: show it, or say so if the id matched nothing
                 if (result) {
@@ -98,10 +106,11 @@ export default function ChallengeScreen() {
     //   Entries (and the camera) only during the entry period; votes only during the voting period.
     //   The database enforces both, this just keeps the buttons honest.
     const phase = challenge ? getChallengePhase(challenge) : null;
-    const phaseNote = !challenge ? null
+    const footerNote = !challenge ? null
         : phase === 'upcoming' ? `Entries open ${formatChallengeDate(challenge.start_at)}. Voting opens ${formatChallengeDate(getVotingStartDate(challenge))}.`
         : phase === 'voting' ? `Entries are closed. Double-tap a submission to vote for it, until the end of ${formatChallengeDate(challenge.voting_end_at)}.`
         : phase === 'closed' ? `This challenge is over. Voting ended ${formatChallengeDate(challenge.voting_end_at)}.`
+        : isCreator ? "You created this challenge, so you can't enter it."
         : null;
     const isPaid = challenge ? isPaidChallenge(challenge) : false;
 
@@ -196,8 +205,8 @@ export default function ChallengeScreen() {
                         </View>}
                     />
                     <View style={styles.footer}>
-                        {phaseNote ? (
-                            <Text style={styles.phaseNote} accessibilityRole="text">{phaseNote}</Text>
+                        {footerNote ? (
+                            <Text style={styles.phaseNote} accessibilityRole="text">{footerNote}</Text>
                         ) : <>
                         {entry.errorMessage && (
                             <Text style={styles.paymentError} accessibilityLiveRegion="polite">{entry.errorMessage}</Text>
@@ -225,11 +234,7 @@ export default function ChallengeScreen() {
                         </Pressable>
                         {/* Reassure repeat visitors that they aren't about to be charged twice */}
                             {isPaid && entry.hasAccess && !entry.isChecking && (
-                                <Text style={styles.paymentNote}>
-                                    {entry.accessReason === 'creator'
-                                        ? 'You created this challenge, so entry is free for you.'
-                                        : 'Entry fee paid.'}
-                                </Text>
+                                <Text style={styles.paymentNote}>Entry fee paid.</Text>
                             )}
                         </>}
                     </View>

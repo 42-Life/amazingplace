@@ -188,6 +188,20 @@ export async function fetchCreatedChallengeById(id: string): Promise<ChallengeLo
     return data as ChallengeLocation;
 }
 
+// IS THIS MY CHALLENGE?
+// True if the signed-in user created it. Creators can't enter their own challenges.
+export async function isMyChallenge(id: string): Promise<boolean> {
+    const account = await fetchMyAccount();
+    if (!account) return false;
+    const {data, error} = await supabase.from('challenges')
+        .select('id')
+        .eq('id', id)
+        .eq('creator_account_id', account.id)
+        .maybeSingle();
+    if (error) throw error;
+    return data !== null;
+}
+
 // WHAT AN EDIT MAY CHANGE
 // Partial: the edit form sends only what it has. Radius, media type and entry fee aren't in the
 // list at all, because they can never change once a challenge exists (people chose to enter,

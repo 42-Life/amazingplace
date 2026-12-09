@@ -42,8 +42,8 @@ create policy "Signed-in users can view submissions"
     using (true);
 
 -- Submissions are only accepted during the entry period (see challenge_phase in functions.sql).
--- Paid challenges only accept submissions from people who paid (and from the creator).
--- Free challenges are unaffected: has_challenge_access returns true for them.
+-- has_challenge_access keeps creators out of their own challenges, and lets only people who paid
+-- into a paid one.
 create policy "users insert their own submissions"
     on public.submissions for insert
     to authenticated

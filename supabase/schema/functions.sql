@@ -191,9 +191,9 @@ end;
 $$;
 
 -- May this account submit to this challenge?
--- True for a free challenge, for the creator of the challenge, and for anyone whose
--- entry fee has been confirmed paid by Stripe. Used by the submissions insert policy,
--- so the fee is enforced by the database and not only by the app's buttons.
+-- Never true for the challenge's own creator. For everyone else, true for a free challenge, and
+-- for a paid one once Stripe has confirmed their entry fee. Used by the submissions insert and
+-- update policies, so this is enforced by the database and not only by the app's buttons.
 --
 -- security definer: the caller may not be allowed to read challenge_entries rows that
 -- aren't theirs, but this function has to read them to answer the question.
@@ -207,9 +207,10 @@ as $$
     select p_account_id is not null and exists (
         select 1 from public.challenges c
         where c.id = p_challenge_id
+          -- "is distinct from", not "<>": old challenges with no recorded creator stay open to everyone
+          and c.creator_account_id is distinct from p_account_id
           and (
               c.price_cents = 0
-              or c.creator_account_id = p_account_id
               or exists (
                   select 1 from public.challenge_entries e
                   where e.challenge_id = c.id

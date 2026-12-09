@@ -21,7 +21,6 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export type ChallengeEntryState = {
     hasAccess: boolean                  // may they submit right now?
-    accessReason: EntryAccess | null    // why: 'free', 'creator' (their own challenge) or 'paid'. null = no access yet
     isChecking: boolean                 // still loading the answer
     isPaying: boolean                   // the payment sheet is open or settling
     errorMessage: string | null
@@ -31,7 +30,7 @@ export type ChallengeEntryState = {
 export function useChallengeEntry(challenge: ChallengeLocation | null): ChallengeEntryState {
     const {initPaymentSheet, presentPaymentSheet} = useStripe();
 
-    // Why this person may enter a paid challenge ('creator' or 'paid'), or null if they may not.
+    // 'paid' if this person has paid to enter a paid challenge, or null if they haven't.
     //   (Free challenges don't use this: they never need a lookup.)
     const [grantedAccess, setGrantedAccess] = useState<EntryAccess | null>(null);
     const [isPaying, setIsPaying] = useState(false);
@@ -47,9 +46,8 @@ export function useChallengeEntry(challenge: ChallengeLocation | null): Challeng
     const isFree = challenge ? !isPaidChallenge(challenge) : false;
     const isChecking = !challenge || (!isFree && checkedChallengeId !== challenge.id);
     const hasAccess = isFree || grantedAccess !== null;
-    const accessReason: EntryAccess | null = isFree ? 'free' : grantedAccess;
 
-    // ON LOAD: find out whether they already have access (and why)
+    // ON LOAD: find out whether they already have access
     useEffect(() => {
         // No challenge yet means the screen is still loading one
         if (!challenge || !isPaidChallenge(challenge)) return;
@@ -132,7 +130,7 @@ export function useChallengeEntry(challenge: ChallengeLocation | null): Challeng
         }
     }, [challenge, initPaymentSheet, isPaying, presentPaymentSheet]);
 
-    return {hasAccess, accessReason, isChecking, isPaying, errorMessage, pay};
+    return {hasAccess, isChecking, isPaying, errorMessage, pay};
 }
 
 
